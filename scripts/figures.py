@@ -10,9 +10,11 @@ Usage:
 
 Figures:
     fig1_velocity_rms.png    velocity RMS (10-1000 Hz, fs 20480 Hz) / 12-36 h baseline median,
-                             real time, lines broken at gaps over 15 min
+                             real time, lines broken at gaps over 15 min, held alarms labelled
+                             with lead_held_alarm_h from alarm_runs.csv
     fig2_envelope_blocks.png block-averaged envelope spectra of the failed channels,
-                             x = cycles per record (k); order lines assume k_shaft = 33.75
+                             x = cycles per record (k); order lines assume k_shaft = 33.75;
+                             the band is given in k (4-8 kHz only if fs = 20480 Hz)
     fig3_lead_false.png      lead time and false alarms against k for both baselines
 """
 import os
@@ -33,6 +35,7 @@ ORDERS = {"BPFO": 7.09, "BPFI": 8.91, "2xBSF": 8.34, "FTF": 0.45}
 K_ASSUMED = 33.75    # Set3 estimate; the sets disagree, so this is an assumption only
 SET3_README_END = 4448
 COLORS = ["#257de0", "#f47230", "#00b894", "#6a4ce2"]
+MARKERS = ["o", "s", "^", "D"]
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 GAP_MIN = 15
 
@@ -94,21 +97,31 @@ def fig1(stats, out, figdir):
             ax.plot(*broken(gc.time, gc.ratio), color="#b3b3b3", lw=0.8)
         for i, ch in enumerate(FAILED[s]):
             gc = g[g.ch == ch]
-            ax.plot(*broken(gc.time, gc.ratio), color=COLORS[i], lw=1.4,
+            # markers as well as colour so the four Set 1 channels stay apart without colour
+            ax.plot(*broken(gc.time, gc.ratio), color=COLORS[i], lw=1.4, marker=MARKERS[i], ms=4,
+                    markevery=max(1, len(gc) // 25),
                     label=f"ch{ch} ({L('고장', 'failed')} {BEARING[(s, ch)]})")
-            h = held[(held.set == s) & (held.ch == ch)].held_alarm_time.dropna()
-            if len(h) and (not last_h or h.iloc[0] >= g.time.min()):
-                ax.axvline(h.iloc[0], color=COLORS[i], lw=1.2, ls="--")
+            h = held[(held.set == s) & (held.ch == ch)].dropna(subset=["held_alarm_time"])
+            if len(h) and (not last_h or h.held_alarm_time.iloc[0] >= g.time.min()):
+                ax.axvline(h.held_alarm_time.iloc[0], color=COLORS[i], lw=1.2, ls="--")
+                if last_h or len(FAILED[s]) == 1:    # the whole-record Set 1 panel is too tight
+                    ax.text(h.held_alarm_time.iloc[0], 0.97,
+                            L(f"ch{ch} 경보\n종료 {h.lead_held_alarm_h.iloc[0]:.1f}h 전 ",
+                              f"ch{ch} alarm\n{h.lead_held_alarm_h.iloc[0]:.1f} h before end "),
+                            transform=ax.get_xaxis_transform(), ha="right", va="top",
+                            fontsize=7.5, color=INK, linespacing=1.4)
         ax.plot([], [], color="#b3b3b3", lw=0.8, label=L("그 밖의 채널", "other channels"))
         ax.plot([], [], color=INK2, lw=1.2, ls="--", label=L("2배 유지 경보", "2x held alarm"))
+        ax.plot([], [], color=INK2, lw=0.8, ls="-.", label=L("배율 2", "ratio 2"))
         ax.axvline(ends[s], color=INK, lw=1.2, label=L("종료(마지막 파일)", "end (last file)"))
         if s == "set3":
             t48 = tl[(tl.set == "set3") & (tl.idx == SET3_README_END)].time.iloc[0]
             ax.axvline(t48, color=INK2, lw=1, ls=":", label=L("4,448번째 파일", "file 4,448"))
         ax.axhline(2, color=INK2, lw=0.8, ls="-.")
         ax.set_yscale("log")
-        for axis_fmt in (ax.yaxis.set_major_formatter, ax.yaxis.set_minor_formatter):
-            axis_fmt(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.yaxis.set_major_locator(matplotlib.ticker.FixedLocator([0.5, 0.7, 1, 2, 3, 5, 10, 20, 50, 100]))
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
         ax.set_title(title, loc="left", color=INK)
         ax.set_ylabel(L("기준 대비 배율 (12~36h 중앙값=1)", "ratio to 12-36 h median"))
         ax.legend(loc="upper left", fontsize=7.5, frameon=False, ncol=4)
@@ -141,8 +154,9 @@ def fig2(out, figdir):
         ax.grid(False)
         tick = np.unique(np.linspace(0, len(db) - 1, min(len(db), 6)).round().astype(int))
         ax.set_yticks(tick, [f"{h0[j]:.0f}" for j in tick])
-        ax.set_ylabel(L("블록 시작\n(종료 전 h)", "block start\n(h before end)"))
-        ax.set_title(f"{s.replace('set', 'Set ')} ch{c} ({BEARING[(s, int(c))]})", loc="left", color=INK)
+        ax.set_ylabel(L("블록 시작\n(종료 전 h)", "block start\n(h before end)"), linespacing=1.6)
+        # right-aligned: the order labels sit above the left part of the first panel
+        ax.set_title(f"{s.replace('set', 'Set ')} ch{c} ({BEARING[(s, int(c))]})", loc="right", color=INK)
         for j, (name, o) in enumerate(ORDERS.items()):
             if o * K_ASSUMED <= 400:
                 ax.axvline(o * K_ASSUMED, color=COLORS[[1, 3, 2, 0][j]], lw=1, ls="--")
@@ -154,8 +168,9 @@ def fig2(out, figdir):
                  va="bottom", rotation=90)
     axes[-1].set_xlabel(L("k (레코드당 주기 수)", "k (cycles per record)"))
     fig.colorbar(im, ax=axes, shrink=0.4, label=L("블록 안 중앙값 대비 dB", "dB over block median"))
-    fig.suptitle(L("고장 채널 포락선 스펙트럼(4~8 kHz 대역, 블록 평균). 점선 = 특성 차수 × k_shaft 33.75 (가정, 세트끼리 안 맞음)",
-                   "Envelope spectra of failed channels (4-8 kHz band, block mean). "
+    fig.suptitle(L("고장 채널 포락선 스펙트럼(대역 k 4,000~8,000 = fs 20,480 가정 시 4~8 kHz, 블록 평균)\n"
+                   "점선 = 특성 차수 × k_shaft 33.75 (가정, 세트끼리 안 맞음)",
+                   "Envelope spectra of failed channels (band k 4000-8000 = 4-8 kHz if fs 20480, block mean)\n"
                    "Dashed = order x k_shaft 33.75 (assumed; sets disagree)"),
                  color=INK, fontsize=10)
     p = os.path.join(figdir, "fig2_envelope_blocks.png")
@@ -175,16 +190,18 @@ def fig3(out, figdir):
     for j, (st, b) in enumerate(cols):
         for i, (col, lab) in enumerate(rows):
             ax = axes[i, j]
-            for c, base in zip(COLORS, ["12-36h", "24-48h"]):
+            # second baseline dashed with square markers so equal values stay visible and colour is not the only cue
+            for c, base, ls, mk, dx in zip(COLORS, ["12-36h", "24-48h"], ["-", "--"], ["o", "s"], [-0.1, 0.1]):
                 g = s[(s.set == st) & (s.bearing == b) & (s.baseline == base)].sort_values("k")
                 assert len(g) == 5, (st, b, base)
-                ax.plot(g.k, g[col], color=c, lw=2, marker="o", ms=5, label=L(f"기준 {base}", f"baseline {base}"))
+                ax.plot(g.k, g[col], color=c, lw=2, ls=ls, marker=mk, ms=5, label=L(f"기준 {base}", f"baseline {base}"))
                 miss = g[g[col].isna()]
-                ax.plot(miss.k, np.zeros(len(miss)), ls="none", marker="x", color=c, ms=7)
+                # nudged sideways so a no-alarm mark on both baselines shows twice
+                ax.plot(miss.k + dx, np.zeros(len(miss)), ls="none", marker="x", color=c, ms=7)
             if i == 0:
                 ax.set_title(f"{st.replace('set', 'Set ')} {b}", color=INK)
             if j == 0:
-                ax.set_ylabel(lab)
+                ax.set_ylabel(lab, linespacing=1.6)
     axes[0, 0].legend(frameon=False, fontsize=8)
     for ax in axes[-1]:
         ax.set_xlabel("k (MAD)")
