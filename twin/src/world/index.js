@@ -7,11 +7,18 @@ import { C } from '../tokens.js';
 const HOUSING_X = [-3, -1, 1, 3];
 const HOUSING = { w: 1.1, y0: -0.8, y1: 1.3, d: 1.5 };
 const SHAFT_Y = 0.6;
-const LABEL_Y = HOUSING.y1 + 1.2;
+const RING_Y = 1.0; // 축 윗면(0.76)과 하우징 윗면(1.3) 사이
+const RING_R = 1.05;
+const RING_OUT = RING_R + 0.11;
+const LABEL_Y = HOUSING.y1 + 1.4;
 const SHOT = { el: (24 * Math.PI) / 180, az: (18 * Math.PI) / 180 };
 const WIDE = { target: new THREE.Vector3(-1.2, 0.3, 0), dist: 15 };
-const NEAR_SHIFT = 2.2; // 종료 정리 카드가 3D 영역 왼쪽을 덮으므로 고장 베어링을 오른쪽 남은 자리로 민다.
-const NEAR_DIST = 9;
+// 종료 정리 카드가 3D 영역 왼쪽을 덮으므로 비출 베어링을 오른쪽 남은 자리로 민다. 거리에 비례(단위/거리).
+const NEAR_SHIFT = 0.2;
+const NEAR_DIST = 13.5;
+const NEAR_FIT = 4.2; // 카드와 범례 사이 창에 고리 바깥까지 들어가는 거리 / (반폭 + 1.1)
+// 바라보는 점을 낮춰 하우징을 범례 위로 올린다.
+const NEAR_Y = 0.1;
 const TWEEN_MS = 900;
 
 const flat = (color) => new THREE.MeshLambertMaterial({ color, flatShading: true });
@@ -36,15 +43,18 @@ function ringMesh(dashed) {
   const parts = dashed ? 12 : 1;
   const arc = dashed ? Math.PI / 12 : Math.PI * 2;
   for (let k = 0; k < parts; k++) {
-    const body = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.07, 8, dashed ? 8 : 64, arc), basic(C.alarm));
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(1.135, 0.025, 6, dashed ? 8 : 64, arc), basic(C.edge));
+    const body = new THREE.Mesh(new THREE.TorusGeometry(RING_R, 0.08, 8, dashed ? 8 : 64, arc), basic(C.alarm));
+    // 굵은 토러스의 뒷면만 그려 몸통 둘레 사방에 짙은 테두리를 낸다.
+    const edge = new THREE.Mesh(new THREE.TorusGeometry(RING_R, RING_OUT - RING_R, 8, dashed ? 8 : 64, arc),
+      new THREE.MeshBasicMaterial({ color: C.edge, side: THREE.BackSide, toneMapped: false }));
     for (const m of [body, edge]) { m.rotation.z = (k * Math.PI * 2) / 12; grp.add(m); }
   }
-  grp.rotation.y = Math.PI / 2; // 고리의 축을 x(축 방향)로
+  // 눕혀서 하우징 허리를 감싼다. 세우면 대부분 하우징 속에 묻혀 세로 선으로만 보인다.
+  grp.rotation.x = Math.PI / 2;
   return grp;
 }
 
-export function mountWorld({ canvas, labelLayer, reduced }) {
+export function mountWorld({ canvas, labelLayer, reduced, cover }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(C.panel, 1);
@@ -77,8 +87,8 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
   }
 
   const hatch = hatchTexture();
-  const ringSolid = HOUSING_X.map((x) => { const r = ringMesh(false); r.position.set(x, SHAFT_Y, 0); scene.add(r); return r; });
-  const ringDashed = HOUSING_X.map((x) => { const r = ringMesh(true); r.position.set(x, SHAFT_Y, 0); scene.add(r); return r; });
+  const ringSolid = HOUSING_X.map((x) => { const r = ringMesh(false); r.position.set(x, RING_Y, 0); scene.add(r); return r; });
+  const ringDashed = HOUSING_X.map((x) => { const r = ringMesh(true); r.position.set(x, RING_Y, 0); scene.add(r); return r; });
   let dots = [];
 
   const labels = [];
@@ -97,8 +107,8 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
     el.append(sub);
     return el;
   });
-  mkLabel(T.load, 'wtag', new THREE.Vector3(0, 2.95, 0));
-  mkLabel(T.motor, 'wtag', new THREE.Vector3(-7.0, 1.0, 0));
+  const tags = [mkLabel(T.load, 'wtag', new THREE.Vector3(0, 2.95, 0)), mkLabel(T.motor, 'wtag', new THREE.Vector3(-7.0, 1.0, 0))];
+  let ended = false;
 
   function setSensors(set) {
     for (const d of dots) scene.remove(d.grp);
@@ -126,7 +136,7 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
     }
   }
 
-  // 카메라: 전경 / 고장 근접. 근접은 고장 베어링들 가운데 x 에서 왼쪽으로 민다.
+  // 카메라: 전경 / 종료 근접. 근접은 고장 베어링과 종료 때 고리가 켜진 베어링을 다 담는다.
   const cam = { target: WIDE.target.clone(), dist: WIDE.dist, anim: null };
   const placeCam = () => {
     const { el, az } = SHOT;
@@ -137,14 +147,14 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
     );
     camera.lookAt(cam.target);
   };
-  function shot(kind, set, instant) {
+  function shot(kind, set, instant, rings) {
     let target = WIDE.target.clone();
     let dist = WIDE.dist;
     if (kind === 'near') {
-      const xs = set.bearings.filter((b) => b.failed).map((b) => HOUSING_X[b.order - 1]);
-      // y 0.3 이면 거리 9 에서 이름표가 화면 위로 잘려 나가 바라보는 점을 올린다.
-      target = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2 - NEAR_SHIFT, 0.9, 0);
-      dist = NEAR_DIST;
+      const xs = set.bearings.filter((b) => b.failed || rings[b.order - 1]).map((b) => HOUSING_X[b.order - 1]);
+      const half = (Math.max(...xs) - Math.min(...xs)) / 2;
+      dist = Math.max(NEAR_DIST, NEAR_FIT * (half + 1.1));
+      target = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2 - NEAR_SHIFT * dist, NEAR_Y, 0);
     }
     if (instant || reduced()) { cam.anim = null; cam.target.copy(target); cam.dist = dist; render(); return; }
     cam.anim = { t0: performance.now(), from: { target: cam.target.clone(), dist: cam.dist }, to: { target, dist } };
@@ -169,12 +179,8 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
       d.face.needsUpdate = true;
     }
     view.rings.forEach((r, k) => { ringSolid[k].visible = r === 'solid'; ringDashed[k].visible = r === 'dashed'; });
-    // 근접 샷에서는 고장 하우징 이름표만 둔다. 나머지는 화면 밖이나 카드 밑으로 간다.
-    for (const l of labels) l.el.style.visibility = view.ended ? 'hidden' : '';
-    names.forEach((el, k) => {
-      el.lastChild.textContent = view.ended && view.failed[k] ? T.failedEnd : '';
-      if (view.failed[k]) el.style.visibility = '';
-    });
+    ended = view.ended;
+    names.forEach((el, k) => { el.lastChild.textContent = view.ended && view.failed[k] ? T.failedEnd : ''; });
     render();
   }
 
@@ -198,16 +204,36 @@ export function mountWorld({ canvas, labelLayer, reduced }) {
       l.el.style.top = `${((1 - v.y) / 2) * 512 / 16}rem`;
     }
     const r = canvas.getBoundingClientRect();
-    housings.forEach((m, k) => {
-      box.setFromObject(m);
+    // 이름표는 3D 영역을 벗어나거나 정리 카드(+16px)에 걸릴 때만 숨긴다. 꼬리표는 근접 샷에서 늘 숨긴다.
+    const pad = (16 * r.width) / 1160;
+    const c = cover && !cover.hidden ? cover.getBoundingClientRect() : null;
+    for (const el of names) {
+      const b = el.getBoundingClientRect();
+      const out = b.left < r.left || b.top < r.top || b.right > r.right || b.bottom > r.bottom;
+      const onCard = c && b.left < c.right + pad && c.left - pad < b.right && b.top < c.bottom + pad && c.top - pad < b.bottom;
+      el.style.visibility = out || onCard ? 'hidden' : '';
+    }
+    for (const el of tags) el.style.visibility = ended ? 'hidden' : '';
+    const bbox = (pts) => {
       let x0 = Infinity; let y0 = Infinity; let x1 = -Infinity; let y1 = -Infinity;
-      for (const cx of [box.min.x, box.max.x]) for (const cy of [box.min.y, box.max.y]) for (const cz of [box.min.z, box.max.z]) {
+      for (const [cx, cy, cz] of pts) {
         v.set(cx, cy, cz).project(camera);
         const px = r.left + ((v.x + 1) / 2) * r.width;
         const py = r.top + ((1 - v.y) / 2) * r.height;
         x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
       }
-      names[k].dataset.bbox = [x0, y0, x1 - x0, y1 - y0].map((n) => n.toFixed(1)).join(',');
+      return [x0, y0, x1 - x0, y1 - y0].map((n) => n.toFixed(1)).join(',');
+    };
+    housings.forEach((m, k) => {
+      box.setFromObject(m);
+      const pts = [];
+      for (const cx of [box.min.x, box.max.x]) for (const cy of [box.min.y, box.max.y]) for (const cz of [box.min.z, box.max.z]) pts.push([cx, cy, cz]);
+      names[k].dataset.bbox = bbox(pts);
+      // 고리 바깥 테두리를 화면에 투영한 상자(검사용)
+      const ring = [];
+      for (let a = 0; a < 48; a++) for (const dy of [-1, 1]) ring.push([HOUSING_X[k] + RING_OUT * Math.cos(a * Math.PI / 24), RING_Y + dy * (RING_OUT - RING_R), RING_OUT * Math.sin(a * Math.PI / 24)]);
+      names[k].dataset.ring = ringSolid[k].visible ? 'solid' : ringDashed[k].visible ? 'dashed' : '';
+      names[k].dataset.ringbox = bbox(ring);
     });
   }
 

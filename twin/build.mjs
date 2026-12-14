@@ -18,10 +18,10 @@ if (dataDir === 'mock' && !existsSync(at('mock', 'twin_data.json'))) await impor
 const dataJson = read(dataDir, 'twin_data.json');
 const isMock = JSON.parse(dataJson).meta?.mock === true;
 
-// 월드: 인자 > world/READY 유무. stub 이거나 고른 파일이 없으면 빈 캔버스(mountWorld = null).
+// 월드: 기본은 real. --world=stub 이면 빈 캔버스(mountWorld = null)로 UI 만 본다.
 const arg = process.argv.find((a) => a.startsWith('--world='))?.slice(8);
 if (arg && arg !== 'real' && arg !== 'stub') throw new Error(`--world=real|stub 만 된다: ${arg}`);
-const want = arg ?? (existsSync(at('src', 'world', 'READY')) ? 'real' : 'stub');
+const want = arg ?? 'real';
 const worldSrc = at('src', 'world', 'index.js');
 const world = want === 'real' && existsSync(worldSrc) ? 'real' : 'none';
 

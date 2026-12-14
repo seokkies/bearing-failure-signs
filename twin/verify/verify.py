@@ -22,6 +22,7 @@ VIEWPORTS = [(1920, 1080), (1920, 945), (1440, 810)]
 LOCAL = ("file:", "data:", "blob:", "about:")
 TOKENS = {"board": "#F3F2EF", "panel": "#FFFFFF", "text": "#1A1C20", "text2": "#454A52", "muted": "#5C626B", "alarm": "#F0A43A"}
 PINS = {"s1-end": ["10.5시간 전(운전 3.61)"], "s2-end": ["1.33시간 전", "0.67시간 전"], "s3-end": ["4.00시간 전"]}
+RINGS = {"s1-end": ["", "", "solid", ""], "s2-end": ["solid", "", "", "dashed"], "s3-end": ["", "", "solid", ""]}
 CARD = {
     "s1-end": ["세트 1 종료 정리", "베어링 3 · 고장(시험 뒤 확인)", "ch6  2배 경보 종료 10.5시간 전부터 유지(운전 3.61시간)",
                "센서만 알던 기간 1.67시간(속도 RMS 통계 경보 기준)", "ch5  2배 경보 종료 0.44시간 전, 잘린 파일에서 켜짐",
@@ -85,18 +86,44 @@ MEASURE = """() => {
   for (let i = 0; i < world.length; i++) for (let j = i + 1; j < world.length; j++) if (hit(world[i], world[j])) out.overlaps.push(world[i].n + ' | ' + world[j].n);
   pairs(names, others);
   pairs(boxes('.card:not([hidden])'), boxes('.legend'));
-  const tl = boxes('.tl-pin, .tl-max, .tl-mark, .tl-tick, .tl-name');
+  const tl = boxes('.tl-pin, .tl-max, .tl-mark, .tl-tick, .tl-name, .tl-key');
   for (let i = 0; i < tl.length; i++) for (let j = i + 1; j < tl.length; j++) if (hit(tl[i], tl[j])) out.overlaps.push(tl[i].n + ' | ' + tl[j].n);
   const card = document.querySelector('.card:not([hidden])');
+  const wr = R(document.querySelector('.world'));
+  const k = (wr[2] - wr[0]) / 1160;
+  const cut = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  const xywh = (s) => { const [x, y, w, h] = s.split(',').map(Number); return [x, y, x + w, y + h]; };
+  const lg = R(document.querySelector('.legend'));
   out.housingOnCard = [];
-  if (card) {
-    const c = R(card);
-    for (const el of document.querySelectorAll('.wname')) {
-      if (!el.querySelector('.wfailed').textContent) continue;
-      const [x, y, w, h] = el.dataset.bbox.split(',').map(Number);
-      if (x < c[2] && c[0] < x + w && y < c[3] && c[1] < y + h) out.housingOnCard.push(el.firstChild.textContent);
+  out.housingOnLegend = [];
+  out.ringBad = [];
+  out.nameRule = [];
+  out.failedHidden = [];
+  out.rings = [...document.querySelectorAll('.wname')].map((el) => el.dataset.ring);
+  for (const el of document.querySelectorAll('.wname')) {
+    const nm = el.firstChild.textContent;
+    const failed = !!el.querySelector('.wfailed').textContent;
+    const hb = xywh(el.dataset.bbox);
+    if (failed && card && cut(hb, R(card))) out.housingOnCard.push(nm);
+    if (failed && cut(hb, lg)) out.housingOnLegend.push(nm);
+    if (failed && getComputedStyle(el).visibility === 'hidden') out.failedHidden.push(nm);
+    // 이름표는 영역 밖이거나 카드(+16px)에 걸릴 때만, 그리고 그때는 반드시 숨는다.
+    const r = R(el);
+    const pad = 16 * k;
+    const need = r[0] < wr[0] || r[1] < wr[1] || r[2] > wr[2] || r[3] > wr[3]
+      || (!!card && cut(r, [R(card)[0] - pad, R(card)[1] - pad, R(card)[2] + pad, R(card)[3] + pad]));
+    if (need !== (getComputedStyle(el).visibility === 'hidden')) out.nameRule.push(nm + (need ? ' shown' : ' hidden'));
+    if (el.dataset.ring) {
+      const rb = xywh(el.dataset.ringbox);
+      const m = 16 * k;
+      if (rb[0] < wr[0] + m || rb[1] < wr[1] + m || rb[2] > wr[2] - m || rb[3] > wr[3] - m) out.ringBad.push(nm + ' edge');
+      if (card && cut(rb, R(card))) out.ringBad.push(nm + ' card');
+      if (cut(rb, lg)) out.ringBad.push(nm + ' legend');
     }
   }
+  out.ringkeys = [...document.querySelectorAll('.legend .ringkey')].map((e) => [getComputedStyle(e).borderTopStyle, e.nextElementSibling.dataset.kind]);
+  const ax = R(document.querySelector('.axis'));
+  out.keys = [...document.querySelectorAll('.tl-key')].map((e) => [e.textContent, Math.round((R(e)[1] - ax[1]) / k)]);
   out.cardLines = [...document.querySelectorAll('.card .cl')].map((e) => e.textContent);
   out.pins = [...document.querySelectorAll('.tl-pin')].map((e) => e.textContent);
   out.pinLines = document.querySelectorAll('.pin').length;
@@ -121,7 +148,7 @@ MEASURE = """() => {
   out.tokens = { board: v('board'), panel: v('panel'), text: v('text'), text2: v('text2'), muted: v('muted'), alarm: v('alarm') };
   const num = document.querySelector('.num:not(.none)');
   out.numColor = num ? getComputedStyle(num).color : 'rgb(26, 28, 32)';
-  out.b4box = (document.querySelectorAll('.wname')[3] || {}).dataset?.bbox || '';
+  out.b4ring = (document.querySelectorAll('.wname')[3] || {}).dataset?.ringbox || '';
   out.worldRect = R(document.querySelector('.world'));
   return out;
 }"""
@@ -175,17 +202,25 @@ def scenes(browser, url, shots):
             if vh == 945:
                 band = img.crop((0, 0, 120, vh))
                 check(f"{p} side band one colour", len(band.getcolors(1 << 16) or [0, 0]) == 1)
+            check(f"{p} name hidden only when off-area or on card", not m["nameRule"], m["nameRule"])
             if sc in ENDS:
                 check(f"{p} pins", m["pins"] == PINS[sc] and m["pinLines"] == len(PINS[sc]), m["pins"])
                 check(f"{p} card text", m["cardLines"] == CARD[sc], [a for a, b in zip(m["cardLines"], CARD[sc]) if a != b][:2] or len(m["cardLines"]))
                 check(f"{p} judge style = line above", len(set(m["judgeStyle"])) == 1, m["judgeStyle"])
                 check(f"{p} housing clear of card", not m["housingOnCard"], m["housingOnCard"])
+                check(f"{p} failed housing clear of legend", not m["housingOnLegend"], m["housingOnLegend"])
+                check(f"{p} failed name shown", not m["failedHidden"], m["failedHidden"])
+                check(f"{p} rings", m["rings"] == RINGS[sc], m["rings"])
+                check(f"{p} rings inside world, clear of card/legend", not m["ringBad"], m["ringBad"])
             else:
                 check(f"{p} no card/pin", not m["cardLines"] and m["pinLines"] == 0)
+            check(f"{p} rings inside world", not m["ringBad"], m["ringBad"])
+            check(f"{p} line key once below rows", m["keys"] == ([["홀수", 300], ["짝수", 300]] if sc.startswith("s1") else []), m["keys"])
             if (vw, vh) != (1920, 1080):
                 continue
             check(f"{p} radiogroup", m["checked"] == 1 and m["underline"] == "3px", m["underline"])
             check(f"{p} tag radius differs", m["radius"][0] != m["radius"][1], m["radius"])
+            check(f"{p} legend ring keys", m["ringkeys"] == [["solid", "r2"], ["dashed", "s5"]], m["ringkeys"])
             check(f"{p} tokens", m["tokens"] == TOKENS and m["numColor"] == "rgb(26, 28, 32)", m["tokens"])
             if sc.startswith("s1"):
                 check(f"{p} even channel dashed", m["dash"] and all(d == "4 3" for d in m["dash"]))
@@ -206,11 +241,13 @@ def scenes(browser, url, shots):
                 no_ring = png(page, clip)
                 page.evaluate("__twin.ringsOff(false)")
                 diff = ImageChops.difference(with_ring, no_ring).getbbox()
-                x, y, w, h = map(float, m["b4box"].split(","))
-                gx, gy = w * 0.6, h * 0.6
-                box = (x - wr[0] - gx, y - wr[1] - gy, x - wr[0] + w + gx, y - wr[1] + h + gy)
+                x, y, w, h = map(float, m["b4ring"].split(","))
+                box = (x - wr[0] - 3, y - wr[1] - 3, x - wr[0] + w + 3, y - wr[1] + h + 3)
                 inside = diff is not None and diff[0] >= box[0] and diff[1] >= box[1] and diff[2] <= box[2] and diff[3] <= box[3]
-                check(f"{p} B4 ring drawn near B4 only", inside, f"diff={diff} box={tuple(round(v) for v in box)}")
+                check(f"{p} B4 ring drawn inside its projected box only", inside, f"diff={diff} box={tuple(round(v) for v in box)}")
+                # 눕힌 고리는 가로로 길고, 투영 상자 폭을 거의 다 채운다(세운 고리면 세로로 길다).
+                dw, dh = (diff[2] - diff[0], diff[3] - diff[1]) if diff else (0, 1)
+                check(f"{p} B4 ring lies flat", dw / dh > 1.5 and dw >= 0.9 * w, f"w={dw} h={dh} box w={w:.0f}")
         check(f"{tag} console errors 0", not errs, errs[:3])
         check(f"{tag} external requests 0", not ext and page.evaluate("window.__csp.length") == 0, ext[:3])
         ctx.close()

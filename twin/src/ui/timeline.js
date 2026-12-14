@@ -101,13 +101,6 @@ export function buildTimeline(board, { onSeek, onDragEnd }) {
       label(labels, 'tl-two', T.twoLine, TL.nameW, yv(k, 200) - 12, 'right');
       label(labels, 'tl-lane', '2배 경보', TL.nameW, y0 + TL.laneY, 'right');
       label(labels, 'tl-lane', '통계 경보', TL.nameW, y0 + TL.laneY + TL.laneH, 'right');
-      if (b.ch.length === 2) {
-        b.ch.forEach((c, j) => {
-          const ly = y0 + TL.laneY + j * TL.laneH + 8;
-          s('line', { x1: 0, x2: 16, y1: ly, y2: ly, stroke: C.series, 'stroke-width': 2, ...(j ? { 'stroke-dasharray': '4 3' } : {}) }, g);
-          label(labels, 'tl-key', `ch${c}`, 19, ly - 8);
-        });
-      }
       for (const c of b.ch) {
         const ch = p.set.ch[c];
         const dash = laneOf[c] === 1 ? { 'stroke-dasharray': '4 3' } : {};
@@ -158,7 +151,9 @@ export function buildTimeline(board, { onSeek, onDragEnd }) {
         const x = fx(mid);
         const el = gp.real_h >= 6
           ? s('rect', { x: x - 3, y: y0, width: 6, height: TL.plotH, fill: 'url(#hatch)', class: 'gap' }, g)
-          : s('rect', { x: x - 1, y: y0, width: 2, height: TL.plotH, fill: C.axis, class: 'gap' }, g);
+          : s('rect', { x: x - 3, y: y0, width: 6, height: TL.plotH, fill: 'transparent', class: 'gap' }, g);
+        // 짧은 틈은 1px 선만 보이고, 마우스 받는 자리는 6px 로 둔다.
+        if (gp.real_h < 6) s('line', { x1: x, x2: x, y1: y0, y2: y0 + TL.plotH, stroke: C.axis, 'stroke-width': 1, 'vector-effect': 'non-scaling-stroke', 'shape-rendering': 'crispEdges', 'pointer-events': 'none' }, g);
         tipOn(el, text, x, y0);
         if (mid >= p.zoomStart) {
           const zxv = zx(mid);
@@ -185,6 +180,15 @@ export function buildTimeline(board, { onSeek, onDragEnd }) {
       const el = label(labels, 'tl-tick', String(hh), x, TL.tickY, 'center');
       const half = el.getBoundingClientRect().width / (root.getBoundingClientRect().width / W) / 2;
       if (x + half > FULL1 - endW - 20) el.remove();
+    }
+    // 채널 둘인 세트: 선 모양 열쇠를 이름 열 눈금 줄에 한 번만 둔다(레인 이름 옆에 두면 경보 이름처럼 읽힌다).
+    if (p.set.bearings.some((b) => b.ch.length === 2)) {
+      let x = 0;
+      [T.keyOdd, T.keyEven].forEach((text, j) => {
+        s('line', { x1: x, x2: x + 12, y1: TL.tickY + 12, y2: TL.tickY + 12, stroke: C.series, 'stroke-width': 2, ...(j ? { 'stroke-dasharray': '4 3' } : {}) }, g);
+        const el = label(labels, 'tl-key', text, x + 16, TL.tickY);
+        x += 16 + el.getBoundingClientRect().width / (root.getBoundingClientRect().width / W) + 8;
+      });
     }
     const zh = ZOOM_OP_H[p.key];
     label(labels, 'tl-tick', T.zoomLabel(zh), TL.zoomX, TL.tickY);

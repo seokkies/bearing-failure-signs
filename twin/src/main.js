@@ -69,7 +69,7 @@ function start() {
   live.setAttribute('aria-live', 'polite');
   board.append(live);
   if (data.meta.mock) board.append(h('div', 'mockbadge', T.mock));
-  const world = mountWorld ? mountWorld({ canvas, labelLayer, reduced: () => freeze }) : null;
+  const world = mountWorld ? mountWorld({ canvas, labelLayer, reduced: () => freeze, cover: card.el }) : null;
   const swapEls = [worldEl, panel.root, timeline.root, board.querySelector('.head .title'), board.querySelector('.head .period')];
 
   function load(key, state) {
@@ -91,6 +91,8 @@ function start() {
     }
     card.hide();
     cardOn = false;
+    // 세트가 바뀌면 같은 샷 이름이라도 카메라를 다시 잡는다(종료 장면에서 다음 세트 종료 장면으로 넘어갈 때)
+    if (changed) shotNow = null;
     render(true);
     markReady();
   }
@@ -106,17 +108,18 @@ function start() {
       rings[b.order - 1] = ringsOff ? null : ringOf(p, view.alarms, b, st.gap);
       failed[b.order - 1] = b.failed;
     }
-    world?.update({ chans: view.chans, band: bandOf, rings, ended: showEnd, failed });
-    const want = showEnd ? 'near' : 'wide';
-    if (world && want !== shotNow) {
-      world.shot(want, p.set, instant || freeze);
-      shotNow = want;
-    }
-    timeline.update(st, barsAt(p, st.t), showEnd, st.gap);
+    // 카드를 먼저 띄운다. 3D 이름표가 카드에 걸리는지 보고 숨기기 때문이다.
     if (showEnd !== cardOn) {
       if (showEnd) card.show(p.set); else card.hide();
       cardOn = showEnd;
     }
+    world?.update({ chans: view.chans, band: bandOf, rings, ended: showEnd, failed });
+    const want = showEnd ? 'near' : 'wide';
+    if (world && want !== shotNow) {
+      world.shot(want, p.set, instant || freeze, rings);
+      shotNow = want;
+    }
+    timeline.update(st, barsAt(p, st.t), showEnd, st.gap);
     controls.update(p, st);
     const r = remain(p, st.i);
     timeline.handle.setAttribute('aria-valuenow', String(st.i));

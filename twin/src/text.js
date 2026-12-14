@@ -9,7 +9,7 @@ export const VERDICT = {
 };
 
 export const T = {
-  title: (label, n, opH) => `${label} · 베어링 ${n}개 · 운전 ${opH}시간`,
+  title: (label, n, opH) => `${label} · 베어링 ${n}개 진동, 평소의 몇 배인가 · 운전 ${opH}시간`,
   setButton: (label) => label,
   setHours: (h) => `${h}시간`,
   schematic: '개략도 · 배치만 맞춤, 실제 치수 아님',
@@ -24,6 +24,8 @@ export const T = {
   // to: 꺼짐 시각, null = 끝까지 유지, undefined = 아직 켜져 있음(재생 중)
   barTip: (ch, kind, from, to) => `ch${ch} · ${KIND[kind]} · 켜짐 ${from}${to === undefined ? '' : ` → ${to ? `꺼짐 ${to}` : '종료까지'}`}`,
   twoLine: '2배 선',
+  keyOdd: '홀수',
+  keyEven: '짝수',
   maxLabel: (prefix, v) => `${prefix}최대 ${v}배`,
   mark: (n) => `${n.toLocaleString('en-US')}번째 파일`,
   ticks0: '0시간',
