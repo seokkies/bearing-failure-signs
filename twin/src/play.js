@@ -1,237 +1,157 @@
-// 재생의 순수 논리(DOM·three 없음). 시계는 운전 시간(초)으로 간다: 15분 넘는 틈은 10분으로 센다.
-export const ZOOM_OP_H = { set1: 12, set2: 12, set3: 30 };
-export const FAST_S = 40;
-export const SLOW_S = 24;
-export const GAP_STOP_H = 6;
-export const ALARM_STOP_S = 1.5;
-export const GAP_STOP_S = 1.2;
-const GAP_S = 900;
-const NOMINAL_S = 600;
-const HOLD_S = 1800;
-export const SET_KEYS = ['set1', 'set2', 'set3'];
+// 재생과 상태의 순수 논리(DOM·three 없음). 화면은 기록 번호 i 하나로 그린다.
+export const MAIN_MS = 9000; // 마지막 12시간 앞
+export const LAST_MS = 5000; // 마지막 12시간
+export const LAST_H = 12;
+export const SLIDE_MS = 300; // 6시간 넘는 틈을 가로지르는 시간(14초 밖에 더한다)
+export const SLIDE_GAP_H = 6;
+const NOMINAL_H = 1 / 6; // 15분 넘는 간격은 운전 시간으로 10분만 센다
+const HOLD_H = 0.5; // 같은 쪽으로 30분(운전 시간)을 버티면 경보가 켜지고 꺼진다
 
-// 세트 하나를 재생에 쓰는 모양으로 펼친다. 결과는 세트마다 한 번만 만든다.
-export function prepare(key, set) {
+// 세트 하나를 재생에 쓰는 모양으로 펼친다. 세트마다 한 번만 만든다.
+export function prepare(set) {
   const n = set.dt.length + 1;
+  const t = new Float64Array(n);
   const op = new Float64Array(n);
-  const real = new Float64Array(n);
+  const gapAfter = new Set(set.gaps.map((g) => g.after));
   for (let k = 1; k < n; k++) {
-    const d = set.dt[k - 1];
-    op[k] = op[k - 1] + (d > GAP_S ? NOMINAL_S : d);
-    real[k] = real[k - 1] + d;
+    const d = set.dt[k - 1] / 3600;
+    t[k] = t[k - 1] + d;
+    op[k] = op[k - 1] + (gapAfter.has(k - 1) ? NOMINAL_H : d);
   }
+  const T = t[n - 1];
   const opEnd = op[n - 1];
-  const confirm = (i) => Math.min(op[i] + HOLD_S, opEnd);
-  const chs = Object.keys(set.ch).map(Number).sort((a, b) => a - b);
-  const bearingOf = {};
-  for (const b of set.bearings) for (const c of b.ch) bearingOf[c] = b;
-  const ep = {};
-  for (const c of chs) {
-    ep[c] = {};
-    for (const kind of ['r2', 's5']) {
-      ep[c][kind] = set.ch[c].ep[kind].map(([s, e]) => ({ s, e, onAt: confirm(s), offAt: e === null ? null : confirm(e) }));
-    }
-  }
-  const zoomS = ZOOM_OP_H[key] * 3600;
-  const zoomStart = opEnd - zoomS;
-  const p = { key, set, n, op, real, opEnd, chs, bearingOf, ep, zoomS, zoomStart };
-  p.fastRate = zoomStart / FAST_S;
-  p.slowRate = zoomS / SLOW_S;
-  p.stops = stopList(p);
-  return p;
+  let kCut = 0;
+  while (t[kCut] < T - LAST_H) kCut++;
+  const opCut = op[kCut];
+  const msOf = (u) => (u <= opCut ? (opCut ? u / opCut : 0) * MAIN_MS : MAIN_MS + ((u - opCut) / (opEnd - opCut)) * LAST_MS);
+  // 미끄러짐은 틈 다음 기록에 닿는 순간에 넣는다. 그동안 i 는 틈 앞 기록에 머문다.
+  const slides = set.gaps
+    .filter((g) => g.real_h > SLIDE_GAP_H)
+    .map((g) => ({ a: g.after, at: msOf(op[g.after + 1]) }))
+    .sort((x, y) => x.a - y.a);
+  const total = MAIN_MS + LAST_MS + SLIDE_MS * slides.length;
+  return { set, n, t, op, T, opEnd, opCut, kCut, msOf, slides, total, b: set.base_i };
 }
 
-// 자동 멈춤: 고장 베어링 채널의 2배 경보 켜짐·꺼짐 확정, 어느 채널이든 끝까지 유지된 통계 경보의 켜짐 확정,
-// 실제 6시간 이상 틈. 확정 시각이 종료와 같으면 종료 상태가 보여 주므로 넣지 않는다. 같은 순간은 하나로 합친다.
-export function stopList(p) {
-  const items = [];
-  for (const c of p.chs) {
-    const b = p.bearingOf[c];
-    if (b.failed) {
-      for (const e of p.ep[c].r2) {
-        if (e.onAt < p.opEnd) items.push({ at: e.onAt, type: 'alarm', kind: 'r2', on: true, ch: c, i: e.s });
-        if (e.offAt !== null && e.offAt < p.opEnd) items.push({ at: e.offAt, type: 'alarm', kind: 'r2', on: false, ch: c, i: e.e });
-      }
-    }
-    const last = p.ep[c].s5.at(-1);
-    if (last && last.offAt === null && last.onAt < p.opEnd) items.push({ at: last.onAt, type: 'alarm', kind: 's5', on: true, ch: c, i: last.s });
-  }
-  for (const g of p.set.gaps) {
-    if (g.real_h >= GAP_STOP_H) items.push({ at: p.op[g.after + 1], type: 'gap', gap: g, i: g.after });
-  }
-  items.sort((a, b) => a.at - b.at || a.ch - b.ch);
-  const stops = [];
-  for (const it of items) {
-    const prev = stops.at(-1);
-    if (prev && prev.at === it.at) prev.items.push(it);
-    else stops.push({ at: it.at, items: [it] });
-  }
-  for (const s of stops) {
-    s.gap = s.items.find((it) => it.type === 'gap')?.gap ?? null;
-    s.dur = s.items.some((it) => it.type === 'alarm') ? ALARM_STOP_S : GAP_STOP_S;
-  }
-  return stops;
-}
-
-// 운전 시각이 t 이하인 마지막 파일
-export function idxAt(p, t) {
+// op ≤ u 인 마지막 기록
+export function idxAt(p, u) {
   let lo = 0;
   let hi = p.n - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (p.op[mid] <= t) lo = mid;
+    if (p.op[mid] <= u) lo = mid;
     else hi = mid - 1;
   }
   return lo;
 }
 
-// 운전 시각이 t 이상인 첫 파일
-export function idxFrom(p, t) {
-  const i = idxAt(p, t);
-  return p.op[i] >= t ? i : Math.min(i + 1, p.n - 1);
+// 재생 시작부터 E ms 지난 때의 기록 번호 i 와 재생 머리의 시계 시간(h).
+export function at(p, E) {
+  if (E >= p.total) return { i: p.n - 1, head: p.T, done: true };
+  let b = Math.max(0, E);
+  for (const sl of p.slides) {
+    if (b < sl.at) break;
+    if (b < sl.at + SLIDE_MS) {
+      const f = (b - sl.at) / SLIDE_MS;
+      return { i: sl.a, head: p.t[sl.a] + (p.t[sl.a + 1] - p.t[sl.a]) * f, done: false };
+    }
+    b -= SLIDE_MS;
+  }
+  const u = b <= MAIN_MS ? (b / MAIN_MS) * p.opCut : p.opCut + ((b - MAIN_MS) / LAST_MS) * (p.opEnd - p.opCut);
+  const i = idxAt(p, u);
+  return { i, head: p.t[i], done: false };
 }
 
-export const nearestIdx = (p, t) => {
-  const i = idxAt(p, t);
-  return i < p.n - 1 && p.op[i + 1] - t < t - p.op[i] ? i + 1 : i;
-};
+// 기록 j 부터 30분이 차는 기록. 기록마다 다음 기록까지의 운전 시간(틈·마지막 기록은 10분)을 더한다(scripts/alarms.py 와 같은 셈).
+// 마지막 기록은 자기 10분까지 세어 차므로 거기서 멈춘다.
+export function holdIdx(p, j) {
+  let k = j;
+  while (k < p.n - 1 && p.op[k + 1] - p.op[j] < HOLD_H - 1e-9) k++;
+  return k;
+}
 
-// 시각 t 의 경보 상태. all = 종료 상태나 freeze 처럼 전부 그릴 때.
-export function alarmsAt(p, t) {
-  const out = {};
-  for (const c of p.chs) {
-    out[c] = {};
-    for (const kind of ['r2', 's5']) {
-      let on = false;
-      let past = 0;
-      for (const e of p.ep[c][kind]) {
-        if (e.onAt > t) break;
-        if (e.offAt !== null && e.offAt <= t) past++;
-        else on = true;
-      }
-      out[c][kind] = { on, past };
-    }
+// 구간 [s, e] 가 켜지는 기록: 30분 확정과 평소 값 재기(b) 중 늦은 쪽
+export const onIdx = (p, seg) => Math.max(holdIdx(p, seg[0]), p.b);
+// 켜졌던 구간이 꺼지는 기록: 미초과가 30분 찬 기록. 끝나지 않은 구간은 Infinity.
+const offIdx = (p, seg) => (seg[1] === null ? Infinity : holdIdx(p, seg[1]));
+// 켜지기 전에 끝난 구간은 화면에 한 번도 뜨지 않는다.
+const shown = (p, seg) => seg[1] === null || seg[1] > onIdx(p, seg);
+
+// i 에서 켜져 있는 구간(없으면 null)
+export function activeSeg(p, eps, i) {
+  for (const seg of eps) {
+    if (shown(p, seg) && onIdx(p, seg) <= i && i < offIdx(p, seg)) return seg;
+  }
+  return null;
+}
+
+// 곡선에 칠할 띠. 켜진 뒤에만 보이고, 칠하는 범위는 넘기 시작한 때(b 앞이면 b)부터 미초과가 시작된 때까지다.
+export function bandsAt(eps, i, p) {
+  const out = [];
+  for (const seg of eps) {
+    if (!shown(p, seg) || i < onIdx(p, seg)) continue;
+    const from = p.t[Math.max(seg[0], p.b)];
+    const to = Math.min(seg[1] === null ? p.t[i] : p.t[seg[1]], p.t[i]);
+    out.push({ seg, from, to, on: i < offIdx(p, seg) });
   }
   return out;
 }
 
-// 막대는 시작 파일부터 칠한다. 켜져 있으면 끝은 지금 위치, 꺼짐이 확정되면 넘지 않은 첫 파일.
-export function barsAt(p, t) {
-  const bars = [];
-  for (const c of p.chs) {
-    for (const kind of ['r2', 's5']) {
-      for (const e of p.ep[c][kind]) {
-        if (e.onAt > t) break;
-        const closed = e.offAt !== null && e.offAt <= t;
-        bars.push({ ch: c, kind, s: e.s, e: e.e, from: p.op[e.s], to: closed ? p.op[e.e] : Math.min(t, p.opEnd), closed, held: e.e === null });
-      }
-    }
-  }
-  return bars;
+// 베어링 하나의 i 시각 상태
+export function bearingAt(p, bearing, i) {
+  const ch = p.set.ch[bearing.show];
+  const r2 = activeSeg(p, ch.ep.r2, i);
+  const acc = activeSeg(p, ch.ep.acc5, i);
+  const since = (seg) => (seg ? p.t[i] - p.t[Math.max(seg[0], p.b)] : null);
+  return {
+    state: r2 ? 'risk' : acc ? 'warn' : 'ok',
+    feelH: since(r2),
+    sensorH: since(acc),
+    ratio: ch.ratio[i],
+    clipped: ch.clip.includes(i),
+    failedChip: bearing.failed && i === p.n - 1,
+  };
 }
 
-// 베어링 고리: 2배 경보가 하나라도 켜지면 이어진 고리, 통계 경보만이면 끊긴 고리.
-export function ringOf(p, alarms, b, gap) {
-  if (gap) return null;
-  if (b.ch.some((c) => alarms[c].r2.on)) return 'solid';
-  if (b.ch.some((c) => alarms[c].s5.on)) return 'dashed';
-  return null;
+// 비교 곡선의 베어링: 고장 베어링 화면은 정상 쪽, 정상 베어링 화면은 고장 쪽. ref 값은 센서 번호(show)다.
+export function refOf(set, bearing) {
+  const ch = bearing.failed ? set.ref.healthy : set.ref.failed;
+  const b = set.bearings.find((x) => x.show === ch);
+  if (!b) throw new Error(`비교 베어링 없음: 센서 ${ch}`);
+  return b;
 }
 
-// 패널·센서 점이 쓰는 채널 표시. 틈 상태면 기록 없음.
-export function channelView(p, st) {
-  const i = viewIdx(p, st);
-  const alarms = alarmsAt(p, st.t);
-  const out = {};
-  for (const c of p.chs) {
-    const ch = p.set.ch[c];
-    out[c] = st.gap
-      ? { noRecord: true, alarms: { r2: { on: false, past: alarms[c].r2.past }, s5: { on: false, past: alarms[c].s5.past } } }
-      : { noRecord: false, q: ch.ratio[i], clip: ch.clip.includes(i), alarms: alarms[c] };
-  }
-  return { i, chans: out, alarms };
-}
-
-export const viewIdx = (p, st) => (st.gap ? st.gap.after : idxAt(p, st.t));
-
-export function remain(p, i) {
-  return { h: (p.real[p.n - 1] - p.real[i]) / 3600, op: (p.opEnd - p.op[i]) / 3600 };
-}
-
-export const rateAt = (p, t) => (t < p.zoomStart ? p.fastRate : p.slowRate);
-export const phaseAt = (p, t) => (t < p.zoomStart ? 'fast' : 'slow');
-
-// ---- 재생 상태 ----
-export const initial = (key) => ({ set: key, t: 0, i: 0, gap: null, playing: false, dragging: false, ended: false, pending: null });
-
-// 어느 상태에서 바꿔도 결과가 같다: 처음, 멈춤, 끌기·타이머·틈·종료 모두 해제.
-export const switchSet = (_st, key) => initial(key);
-
-export function seekFile(p, st, i) {
-  const k = Math.max(0, Math.min(p.n - 1, i));
-  return { ...st, t: p.op[k], i: k, gap: null, playing: false, pending: null, ended: k === p.n - 1 };
-}
-
-export const seekOp = (p, st, dh) => seekFile(p, st, nearestIdx(p, st.t + dh * 3600));
-
-export function gapState(p, st, g) {
-  return { ...st, t: p.op[g.after + 1], i: g.after, gap: g, playing: false, pending: null, ended: false };
-}
-
-export function togglePlay(p, st) {
-  if (st.ended) return { ...seekFile(p, st, 0), playing: true };
-  return { ...st, playing: !st.playing, dragging: false };
-}
-
-// 실제 시간 dt(초)만큼 재생을 진행한다. 멈춤 지점을 넘지 않고 그 자리에서 pending 을 건다.
-export function step(p, st, dt) {
-  if (!st.playing) return st;
-  if (st.pending) {
-    const left = st.pending.left - dt;
-    if (left > 0) return { ...st, pending: { ...st.pending, left } };
-    return { ...st, pending: null, gap: null, i: idxAt(p, st.t) };
-  }
-  let t = st.t;
-  let budget = dt;
-  // 빠르게 → 느리게 경계를 넘을 때 남은 시간을 새 속도로 쓴다.
-  while (budget > 1e-9) {
-    const rate = rateAt(p, t);
-    const lim = t < p.zoomStart ? p.zoomStart : p.opEnd;
-    const need = (lim - t) / rate;
-    if (need >= budget) { t += budget * rate; budget = 0; } else { t = lim; budget -= need; if (t >= p.opEnd) break; }
-  }
-  const stop = p.stops.find((s) => s.at > st.t && s.at <= t);
-  if (stop) {
-    return { ...st, t: stop.at, i: stop.gap ? stop.gap.after : idxAt(p, stop.at), gap: stop.gap, pending: { left: stop.dur, stop } };
-  }
-  if (t >= p.opEnd) return { ...st, t: p.opEnd, i: p.n - 1, playing: false, ended: true, gap: null };
-  return { ...st, t, i: idxAt(p, t) };
-}
-
-// ---- 장면 ----
-export const SCENES = ['s1-open', 's1-gap', 's1-b4-on', 's1-b4-off', 's1-end', 's2-end', 's3-4448', 's3-end'];
-
-export function sceneState(prep, name) {
-  const key = `set${name[1]}`;
-  const p = prep(key);
-  const st = initial(key);
-  const ch8 = () => p.ep[8].r2;
-  switch (name) {
-    case 's1-open': return st;
-    case 's1-gap': return gapState(p, st, p.set.gaps[0]);
-    case 's1-b4-on': return seekFile(p, st, idxFrom(p, ch8()[0].onAt));
-    case 's1-b4-off': return seekFile(p, st, idxFrom(p, ch8()[3].offAt));
-    case 's3-4448': return seekFile(p, st, p.set.marks[0].i);
-    default: return seekFile(p, st, p.n - 1);
-  }
-}
-
-// ?scene 이 ?set 보다 우선. 모르는 값은 s1-open.
-export function parseUrl(search) {
-  const q = new URLSearchParams(search);
-  const scene = q.get('scene');
-  if (scene !== null) return { scene: SCENES.includes(scene) ? scene : 's1-open' };
-  const set = q.get('set');
-  if (set !== null) return ['1', '2', '3'].includes(set) ? { set: `set${set}` } : { scene: 's1-open' };
-  return { scene: 's1-open' };
+// 기록 끝 판정. 글은 화면이 text.js 로 만든다.
+export function verdictOf(p, bearing) {
+  const ch = p.set.ch[bearing.show];
+  const lastOff = (eps) => {
+    const ends = eps.filter((e) => e[1] !== null && shown(p, e));
+    return ends.length ? p.T - p.t[ends.at(-1)[1]] : null;
+  };
+  const fact = (kind) => {
+    const held = ch.held[kind];
+    if (held) return { h: held.h, off: false };
+    const off = lastOff(ch.ep[kind]);
+    return off === null ? null : { h: off, off: true };
+  };
+  const sensor = fact('acc5');
+  if (!bearing.failed) return { failed: false, sensor };
+  const rows = p.set.judge.filter((r) => r.bearing === bearing.id);
+  const row = rows.find((r) => r.ch === bearing.show);
+  if (!row) throw new Error(`판정 행 없음: ${bearing.id}`);
+  const feel = fact('r2');
+  const split = rows.some((r) => r.verdict !== row.verdict);
+  let reason;
+  let other = null;
+  if (split) {
+    reason = { kind: 'sensors' };
+    const o = rows.find((r) => r.ch !== bearing.show && p.set.ch[r.ch].held.r2);
+    if (o) other = { h: p.set.ch[o.ch].held.r2.h, clipped: !!p.set.ch[o.ch].held.r2.clipped };
+  } else if (row.n_yes === 10) reason = { kind: 'all' };
+  else if (row.n_yes === 0) {
+    // 끝에 켜져 있는데 0가지면 값이 잘린 기록에서 켜졌거나 정상 베어링이 먼저 오른 것이다.
+    // 12-36시간 기준 결과로 이유를 고른다.
+    reason = { kind: !ch.held.r2 ? 'off' : ch.held.r2.clipped ? 'clipped' : 'late' };
+  } else reason = { kind: 'some', n: row.n_yes };
+  return { failed: true, verdict: split ? 'split' : row.verdict, feel, sensor, reason, other };
 }

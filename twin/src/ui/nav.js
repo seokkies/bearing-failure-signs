@@ -1,52 +1,49 @@
-// 머리줄: 제목, 기록 기간, 세트 전환(radiogroup).
-import { addSec } from '../format.js';
-import { SET_KEYS } from '../play.js';
-import { T } from '../text.js';
-import { AREA, place } from '../tokens.js';
+// 장치 화면 머리(질문·답·출처)와 세트 단추 셋
+import { spanDays } from '../format.js';
+import { README_URL, T } from '../text.js';
 import { h } from './dom.js';
 
-export function buildNav(board, data, prep, onPick) {
-  const root = place(h('header', 'head'), AREA.head);
-  const title = h('h1', 'title');
-  const period = h('div', 'period');
-  const group = h('div', 'sets');
-  group.setAttribute('role', 'radiogroup');
-  group.setAttribute('aria-label', T.setGroup);
-  const btns = SET_KEYS.map((key) => {
-    const set = data.sets[key];
-    const b = h('button', 'setbtn');
-    b.type = 'button';
-    b.setAttribute('role', 'radio');
-    b.append(h('span', 'b1', T.setButton(set.label)), h('span', 'b2', T.setHours(Math.round(prep(key).opEnd / 3600))));
-    b.addEventListener('click', () => onPick(key));
-    group.append(b);
-    return b;
+// 세트 단추 둘째 칸 글. T0 은 세트의 시계 시간 길이(h).
+export function setNote(set, T0) {
+  const fails = set.bearings.filter((b) => b.failed).map((b, j) => {
+    const v = new Set(set.judge.filter((r) => r.bearing === b.id).map((r) => r.verdict));
+    const split = v.size > 1 || v.has('split');
+    return T.noteBearing(b.order, j === 0, split);
   });
-  // radiogroup 안에서는 화살표로 옮긴다(Tab 은 고른 버튼 하나만 거친다).
-  group.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const k = btns.indexOf(document.activeElement);
-    const nk = (k + (e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? 2 : 1)) % 3;
-    btns[nk].focus();
-    onPick(SET_KEYS[nk]);
-  });
-  root.append(title, period, group);
-  board.append(root);
+  return [T.noteDays(spanDays(T0)), ...fails].join(' · ');
+}
 
+export function buildHeader() {
+  const root = h('header', 'ko');
+  const a1 = h('h1', 't32');
+  a1.append(T.answer[0], h('br'), T.answer[1]);
+  const src = h('p', 't16 mute src');
+  const span = h('span');
+  const link = h('a', '', T.readme);
+  link.href = README_URL;
+  src.append(span, link);
+  root.append(h('p', 't20 q', T.question), a1, src);
+  return { el: root, setDays: (days) => { span.textContent = T.source(days); } };
+}
+
+// 세트 단추는 주소만 바꾼다(replaceState). onPick(key) 는 main 이 받는다. notes 는 keys 와 같은 순서.
+export function buildSets(keys, notes, onPick) {
+  const nav = h('nav', 'sets');
+  nav.setAttribute('aria-label', T.sets);
+  const btns = keys.map((key, j) => {
+    const n = key.slice(3);
+    const a = h('a', 'setbtn');
+    a.href = `#s${n}`;
+    a.append(h('span', 't16 b', T.setName(n)), h('span', 't16', notes[j]));
+    a.addEventListener('click', (e) => { e.preventDefault(); onPick(key); });
+    nav.append(a);
+    return a;
+  });
   return {
-    set(key) {
-      const p = prep(key);
-      const set = data.sets[key];
-      title.textContent = T.title(set.label, set.bearings.length, (p.opEnd / 3600).toFixed(1));
-      period.textContent = `${set.t0.slice(0, 10)} ~ ${addSec(set.t0, p.real[p.n - 1]).slice(0, 10)}`;
-      btns.forEach((b, k) => {
-        const on = SET_KEYS[k] === key;
-        b.setAttribute('aria-checked', String(on));
-        b.tabIndex = on ? 0 : -1;
-        b.classList.toggle('on', on);
-      });
+    el: nav,
+    btns,
+    setCurrent(key) {
+      btns.forEach((a, k) => (keys[k] === key ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     },
   };
 }

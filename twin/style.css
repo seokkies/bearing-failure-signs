@@ -1,122 +1,96 @@
-/* 보드 1920×1080 = 120rem×67.5rem. 루트 글자 크기를 화면에 맞추면 보드 전체가 같은 비율로 준다. */
-html { font-size: max(12px, min(calc(100vw / 120), calc(100vh / 67.5))); }
-html, body { margin: 0; height: 100%; background: #F3F2EF; }
-body {
-  display: flex; align-items: center; justify-content: center; overflow: hidden;
-  font-family: "Pretendard Variable", sans-serif; color: #1A1C20;
-  font-variant-numeric: tabular-nums;
-}
-#board { position: relative; width: 120rem; height: 67.5rem; flex: none; background: var(--board); }
-#board > * { position: absolute; box-sizing: border-box; }
-button { font: inherit; color: inherit; }
-:focus-visible { outline: 0.125rem solid var(--focus); outline-offset: 0.125rem; box-shadow: 0 0 0 0.25rem #fff; }
-.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* 판 1440×900 = 90rem×56.25rem. 루트 글자 크기(16·s px)는 main.js 가 창에 맞춰 정한다. 아래 길이는 모두 판 px ÷ 16. */
+* { box-sizing: border-box; margin: 0; }
+html { font-size: 16px; background: #E9ECEE; color: #1D2125; font-family: "Pretendard Variable", sans-serif;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+body { min-height: 100vh; display: flex; align-items: center; justify-content: center; overflow: auto; }
+::selection { background: #1D2125; color: #fff; }
+a { color: inherit; }
+a:focus-visible, button:focus-visible { outline: 0.125rem solid #1D2125; outline-offset: 0.1875rem; border-radius: 0.375rem; }
+.t32 { font-size: 2rem; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.t20 { font-size: 1.25rem; line-height: 1.4; }
+.t16 { font-size: 1rem; line-height: 1.45; }
+.b { font-weight: 700; } .m { font-weight: 500; }
+.mute { color: #50575E; }
+svg text { font-family: "Pretendard Variable", sans-serif; }
+svg text.t16 { font-size: 16px; } svg text.t20 { font-size: 20px; }
+svg text.b { font-weight: 700; }
+.ko { word-break: keep-all; }
+.sr { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; gap: 0.625rem; height: 2.75rem; padding: 0 1.125rem; border-radius: 0.5rem;
+  border: 0.0938rem solid #9DA4AA; background: #fff; font: inherit; font-size: 1rem; font-weight: 700; color: #1D2125;
+  text-decoration: none; cursor: pointer; white-space: nowrap; }
+.btn svg { flex: none; width: 0.75rem; height: 0.875rem; }
+.btn.back svg { width: 1rem; }
 
-/* 글자 단계 다섯 */
-.title, .bname, .tl-name, .wname { font-size: 1.75rem; line-height: 2.25rem; font-weight: 700; }
-.num { font-size: 2.5rem; line-height: 3rem; font-weight: 700; }
-.b1, .remain, .num.none { font-size: 1.375rem; line-height: 2rem; }
-.b1, .remain { font-weight: 600; }
-.b2, .period, .pfailed, .l1, .tag, .flash, .past, .tl-two, .tl-max, .tl-mark, .tl-tick, .tl-pin, .tip,
-.ltext, .pill, .speed, .wtag, .wfailed, .cl { font-size: 1.125rem; line-height: 1.5rem; }
-.howto, .tl-lane, .tl-key { font-size: 1rem; line-height: 1.375rem; }
-.tl-key { line-height: 1.5rem; }
-.tl-lane { line-height: 1rem; }
+#board { position: relative; flex: none; width: 90rem; height: 56.25rem; overflow: hidden; }
+#board > * { position: absolute; }
+#world { left: 0; top: 0; width: 90rem; height: 56.25rem; display: block; }
+.screen { left: 0; top: 0; width: 90rem; height: 56.25rem; }
+.screen[hidden-screen] { visibility: hidden; }
+.nogl { position: absolute; left: 0; right: 0; top: 32.5rem; text-align: center; color: #50575E; }
+.mockbadge { left: 50%; top: 0.5rem; transform: translateX(-50%); padding: 0.125rem 0.75rem; border-radius: 0.375rem;
+  background: #1D2125; color: #fff; font-size: 1rem; font-weight: 700; z-index: 5; }
 
-/* 머리줄 */
-.head { display: flex; align-items: center; }
-.title { margin: 0; white-space: nowrap; }
-.period { margin-left: 1rem; color: var(--text2); white-space: nowrap; }
-.sets { margin-left: auto; display: flex; }
-.setbtn {
-  width: 10.5rem; height: 3.5rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: var(--panel); border: 1px solid var(--axis); margin-left: -1px; cursor: pointer; position: relative;
-}
-.setbtn .b2 { color: var(--text2); }
-.setbtn.on { background: var(--ink); color: #fff; }
-.setbtn.on .b2 { color: #fff; }
-.setbtn.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: -0.375rem; height: 0.1875rem; background: var(--ink); }
+/* 장치 화면 */
+.device header { position: absolute; left: 4rem; top: 2.75rem; width: 52.5rem; }
+.device .q { color: #50575E; font-weight: 500; margin-bottom: 0.375rem; }
+.device .src { margin-top: 0.75rem; }
+.device .src a { text-underline-offset: 0.1875rem; }
+nav.sets { position: absolute; right: 4rem; top: 2.75rem; width: 21.25rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.setbtn { display: flex; justify-content: space-between; align-items: center; height: 3rem; padding: 0 1.125rem;
+  border: 0.0938rem solid #B9BFC4; border-radius: 0.5rem; background: #fff; color: #1D2125; font: inherit; cursor: pointer;
+  text-align: left; white-space: nowrap; }
+.setbtn[aria-current="true"] { background: #1D2125; color: #fff; border-color: #1D2125; }
+.stage { position: absolute; left: 0; top: 0; width: 90rem; height: 56.25rem; pointer-events: none; overflow: visible; }
+.stage .hit { pointer-events: auto; cursor: pointer; }
+.stage .hit:focus { outline: none; }
+.stage .sign { cursor: pointer; pointer-events: auto; }
+.stage .ring { display: none; }
+.stage .sign.is-focus .ring { display: inline; }
+.device footer { position: absolute; left: 4rem; right: 4rem; bottom: 2.25rem; height: 3rem; display: flex;
+  align-items: center; gap: 1.75rem; }
+.track { position: relative; flex: 1; height: 3rem; }
+.track .bar { position: absolute; left: 0; right: 0; top: 1.4375rem; height: 0.1875rem; background: #B9BFC4; border-radius: 0.125rem; }
+.track .fill { position: absolute; left: 0; top: 1.375rem; height: 0.3125rem; background: #1D2125; border-radius: 0.1875rem; }
+.track .end { position: absolute; right: 0; top: 0.75rem; width: 0.25rem; height: 1.5625rem; background: #1D2125; border-radius: 0.125rem; }
+.track .gap { position: absolute; top: 1.3125rem; height: 0.4375rem; overflow: hidden; background: #E9ECEE; }
+.track .gap::before, .track .gap i { content: ""; position: absolute; left: 0; top: 0.125rem; height: 0.1875rem; }
+.track .gap::before { right: 0; background: repeating-linear-gradient(90deg, #B9BFC4 0 0.125rem, transparent 0.125rem 0.375rem); }
+.track .gap i { width: 0; background: repeating-linear-gradient(90deg, #1D2125 0 0.125rem, transparent 0.125rem 0.375rem); }
+.track .head { position: absolute; top: 0.75rem; width: 0.25rem; height: 1.5625rem; margin-left: -0.125rem; background: #1D2125; border-radius: 0.125rem; }
+.track .hl { position: absolute; top: 1.875rem; white-space: nowrap; }
+.track .l0 { position: absolute; left: 0; top: -0.875rem; white-space: nowrap; }
+.track .l1 { position: absolute; right: 0; top: -0.875rem; white-space: nowrap; }
+.legend { display: flex; gap: 1.375rem; align-items: center; white-space: nowrap; }
+.legend span { display: inline-flex; align-items: center; gap: 0.5rem; }
+.legend svg { width: 2.125rem; height: 1.25rem; }
 
-/* 3D 영역 */
-.world { background: var(--panel); overflow: hidden; }
-.wcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.wlabels { position: absolute; inset: 0; pointer-events: none; }
-.wlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; text-align: center; }
-.wname { background: var(--panel); border-radius: 1.125rem; padding: 0 0.75rem; }
-.wfailed { display: block; color: var(--text2); font-weight: 400; }
-.wfailed:empty { display: none; }
-.wtag { color: var(--text2); background: rgba(255, 255, 255, .9); padding: 0 0.5rem; }
-.pill {
-  position: absolute; left: 1rem; top: 1rem; height: 2rem; line-height: 2rem; padding: 0 0.75rem;
-  border-radius: 1rem; color: var(--text2); background: rgba(255, 255, 255, .9); white-space: nowrap;
-}
-.legend { position: absolute; right: 1rem; bottom: 1rem; display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; max-width: 37.5rem; }
-.lrow { height: 2rem; display: flex; align-items: center; gap: 0.5rem; padding: 0 0.5rem; background: rgba(255, 255, 255, .9); white-space: nowrap; }
-.lrow .ltext { margin-right: 0.5rem; }
-.lrow .dot { width: 1rem; height: 1rem; }
-.clipkey { width: 1.5rem; height: 0.25rem; background: var(--text); }
-.ringkey {
-  flex: none; width: 1.5rem; height: 0.75rem; box-sizing: border-box; margin-right: -0.25rem; border-radius: 50%;
-  border: 0.25rem solid var(--alarm); box-shadow: 0 0 0 1px var(--edge), inset 0 0 0 1px var(--edge);
-}
-.ringkey.dashed { border-style: dashed; }
-.card {
-  position: absolute; left: 1rem; top: 3.5rem; width: 30rem; max-height: 24.5rem; box-sizing: border-box;
-  padding: 1rem; background: var(--panel); border: 1px solid var(--axis); overflow: hidden;
-}
-.card[hidden] { display: none; }
-.cl { color: var(--text); white-space: pre-wrap; }
-.cl.lv0 { font-weight: 600; }
-.cl.lv1 { padding-left: 1rem; }
-.cl.lv2 { padding-left: 3.25rem; }
+/* 베어링 화면 */
+.wrap { position: absolute; left: 4rem; right: 4rem; top: 0; bottom: 0; }
+.row { position: absolute; left: 0; right: 0; }
+.where { top: 2rem; height: 5.25rem; display: flex; align-items: center; gap: 1.75rem; }
+.where .title { flex: 1; min-width: 0; }
+.where h1:focus { outline: none; }
+.where .mini { width: 15.625rem; height: 5.25rem; flex: none; }
+.rule { position: absolute; left: 0; right: 0; height: 0.0625rem; background: #D3D7DB; }
+.state { top: 9.25rem; display: flex; align-items: center; gap: 3.5rem; }
+.badge { display: inline-flex; align-items: center; gap: 0.875rem; }
+.word { display: inline-block; padding: 0.25rem 1.125rem; border-radius: 0.5rem; white-space: nowrap; }
+.word.risk { border: 0.1875rem solid #C8321F; background: rgba(240, 68, 47, .16); color: #B42318; }
+.word.warn { border: 0.1562rem dashed #B57A00; background: rgba(245, 165, 36, .16); color: #8F5A00; }
+.word.ok { border: 0.0938rem solid #C2C8CD; background: #FFFFFF; color: #50575E; }
+.nums { display: grid; grid-template-columns: auto auto; column-gap: 4rem; row-gap: 0.375rem; white-space: nowrap; }
+.nums .k { display: inline-flex; align-items: center; gap: 0.625rem; }
+.nums svg { width: 1.75rem; height: 1.125rem; }
+.curve { top: 16.75rem; height: 24.375rem; }
+.curve .hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+.curve > svg { display: block; width: 82rem; height: 24.375rem; overflow: visible; }
+.judge { top: 47rem; display: grid; grid-template-columns: 18.75rem 1fr; column-gap: 2.5rem; align-items: start; }
+.judge .lead { display: flex; flex-direction: column; gap: 0.125rem; }
+.judge .w { display: inline-flex; align-items: center; gap: 0.75rem; white-space: nowrap; }
+.judge .w svg { width: 1.625rem; height: 1.625rem; }
+.judge .w a { text-decoration: underline dotted 0.125rem; text-underline-offset: 0.375rem; }
+.judge .facts { display: flex; gap: 2.75rem; white-space: nowrap; }
+.judge .mt8 { margin-top: 0.5rem; } .judge .mt4 { margin-top: 0.25rem; }
 
-/* 읽기 패널 */
-.panel { background: var(--board); }
-.prow { position: absolute; left: 0; right: 0; background: var(--panel); }
-.pname { position: absolute; left: 1rem; top: 0.375rem; width: 6.5rem; }
-.pfailed { color: var(--text2); }
-.blk { position: absolute; top: 0.375rem; height: 6.5rem; }
-.l1 { height: 1.5rem; color: var(--text2); white-space: nowrap; overflow: hidden; }
-.l2 { height: 3rem; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
-.num.none { color: var(--text2); font-weight: 400; }
-.l3 { height: 2rem; display: flex; align-items: center; gap: 0.5rem; white-space: nowrap; overflow: hidden; }
-.dot { display: inline-block; flex: none; width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 0.125rem solid var(--edge); box-shadow: inset 0 0 0 0.125rem #fff; box-sizing: border-box; }
-.band0 { background: var(--b0); }
-.band1 { background: var(--b1); }
-.band2 { background: var(--b2); }
-.band3 { background: var(--b3); }
-.hatch { background: repeating-linear-gradient(45deg, var(--hatch) 0 0.125rem, #fff 0.125rem 0.375rem); }
-.tag {
-  display: inline-block; height: 1.75rem; line-height: 1.5rem; box-sizing: border-box; padding: 0 0.5rem;
-  background: var(--alarm); color: var(--ink); font-weight: 600; border: 0.125rem solid var(--edge);
-}
-.tag.sq { border-radius: 0; }
-.tag.rd { border-radius: 1rem; }
-.flash { color: var(--text); font-weight: 600; }
-.past { color: var(--text2); }
-
-/* 시간축 */
-.axis { background: var(--panel); touch-action: none; user-select: none; }
-.tl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.tl-labels { position: absolute; inset: 0; pointer-events: none; }
-.tl-label { position: absolute; white-space: nowrap; }
-.tl-two, .tl-lane, .tl-key, .tl-tick { color: var(--text2); }
-.boxed { background: rgba(255, 255, 255, .9); padding: 0 0.25rem; }
-.tl-pin { font-weight: 600; }
-.bar { cursor: default; }
-.bar:focus { outline: none; stroke: var(--focus); stroke-width: 3; }
-.tip { position: absolute; padding: 0.25rem 0.5rem; background: var(--ink); color: #fff; white-space: nowrap; pointer-events: none; z-index: 2; }
-.tip[hidden] { display: none; }
-.gapnote { background: rgba(255, 255, 255, .95); color: var(--text); border: 1px solid var(--axis); }
-.handle { position: absolute; width: 2.75rem; height: 2.75rem; display: flex; align-items: center; justify-content: center; cursor: ew-resize; }
-.diamond { width: 0.75rem; height: 0.75rem; background: var(--text); transform: rotate(45deg); }
-
-/* 조작줄 */
-.controls { display: flex; align-items: center; gap: 1.5rem; }
-.playbtn { width: 2.75rem; height: 2.75rem; padding: 0; flex: none; background: var(--panel); border: 1px solid var(--axis); cursor: pointer; }
-.playbtn svg { width: 100%; height: 100%; display: block; fill: var(--text); }
-.speed { color: var(--text2); white-space: nowrap; }
-.remain { white-space: nowrap; }
-.howto { margin-left: auto; color: var(--muted); white-space: nowrap; }
-
-.mockbadge { left: 50%; top: 0.5rem; transform: translateX(-50%); padding: 0 0.75rem; background: var(--alarm); border: 0.125rem solid var(--edge); font-size: 1.125rem; line-height: 1.75rem; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

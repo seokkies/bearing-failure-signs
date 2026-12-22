@@ -1,17 +1,20 @@
-// 3D 영역 오른쪽 아래 범례. 띠 이름은 패널과 같은 문자열을 쓴다. 고리 기호는 3D 의 이어진/끊긴 고리를 꼬리표와 잇는다.
-import { BAND_NAMES, KIND, T } from '../text.js';
+// 장치 화면 아래 범례 셋: 위험 · 주의 · 정상
+import { T } from '../text.js';
 import { h } from './dom.js';
-import { tag } from './panel.js';
 
-export function buildLegend(parent) {
-  const root = h('div', 'legend');
-  root.setAttribute('aria-label', '범례');
-  const r1 = h('div', 'lrow');
-  BAND_NAMES.forEach((name, k) => r1.append(h('span', `dot band${k}`), h('span', 'ltext', name)));
-  const r2 = h('div', 'lrow');
-  r2.append(h('span', 'ringkey'), tag('r2', KIND.r2), h('span', 'ringkey dashed'), tag('s5', KIND.s5), h('span', 'dot hatch'), h('span', 'ltext', T.noRecord),
-    h('span', 'clipkey'), h('span', 'ltext', T.clipped.replace(' · ', '')));
-  root.append(r1, r2);
-  parent.append(root);
+const SWATCH = [
+  '<rect x="1.5" y="1.5" width="31" height="17" rx="4" fill="#F0442F" fill-opacity=".45" stroke="#C8321F" stroke-width="3"/>',
+  '<rect x="1.5" y="1.5" width="31" height="17" rx="4" fill="#F5A524" fill-opacity=".3" stroke="#B57A00" stroke-width="2.5" stroke-dasharray="6 4"/>',
+  '<rect x="1" y="1" width="32" height="18" rx="4" fill="#F5F6F7" stroke="#B9BFC4" stroke-width="1.5"/>',
+];
+
+export function buildLegend() {
+  const root = h('div', 'legend t16');
+  T.legend.forEach((label, k) => {
+    const item = h('span');
+    item.innerHTML = `<svg viewBox="0 0 34 20" aria-hidden="true">${SWATCH[k]}</svg>`;
+    item.append(label);
+    root.append(item);
+  });
   return root;
 }

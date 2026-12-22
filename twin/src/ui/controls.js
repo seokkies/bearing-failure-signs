@@ -1,36 +1,19 @@
-// 조작줄: 재생 버튼, 속도, 남은 시간, 읽는 법.
-import { hours, opDiffers, speedNum } from '../format.js';
-import { phaseAt, rateAt, remain } from '../play.js';
+// "다시 보기 / 끝으로" 단추. 장치 화면 아래와 베어링 화면 곡선 칸에 하나씩 둔다.
 import { T } from '../text.js';
-import { AREA, place } from '../tokens.js';
 import { h } from './dom.js';
 
-const ICON = { play: 'M14 10L34 22L14 34Z', pause: 'M13 10H20V34H13ZM24 10H31V34H24Z', restart: 'M22 10A12 12 0 1 1 10 22H14A8 8 0 1 0 22 14V19L15 12L22 5Z' };
+const ICON = '<svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true"><path d="M1 1 L11 7 L1 13 Z" fill="#1D2125"/></svg>';
 
-export function buildControls(board, onPlay) {
-  const root = place(h('div', 'controls'), AREA.controls);
-  const btn = h('button', 'playbtn');
+export function replayButton(onClick) {
+  const btn = h('button', 'btn replay');
   btn.type = 'button';
-  btn.innerHTML = '<svg viewBox="0 0 44 44" aria-hidden="true"><path/></svg><span class="sr"></span>';
-  btn.addEventListener('click', onPlay);
-  const speed = h('div', 'speed');
-  const left = h('div', 'remain');
-  const howto = h('div', 'howto', T.howto);
-  root.append(btn, speed, left, howto);
-  board.append(root);
-
+  btn.innerHTML = `${ICON}<span></span>`;
+  btn.addEventListener('click', onClick);
   return {
-    btn,
-    update(p, st) {
-      const mode = st.ended ? 'restart' : st.playing ? 'pause' : 'play';
-      btn.querySelector('path').setAttribute('d', ICON[mode]);
-      btn.querySelector('.sr').textContent = T[mode];
-      btn.dataset.mode = mode;
-      const v = speedNum(rateAt(p, st.t) / 3600);
-      speed.textContent = phaseAt(p, st.t) === 'fast' ? T.fast(v) : T.slow(v);
-      if (st.ended) { left.textContent = T.end; return; }
-      const r = remain(p, st.i);
-      left.textContent = T.remain(hours(r.h), opDiffers(r.h, r.op) ? hours(r.op) : null);
+    el: btn,
+    set(playing) {
+      btn.querySelector('svg').style.display = playing ? 'none' : '';
+      btn.lastChild.textContent = playing ? T.toEnd : T.replay;
     },
   };
 }

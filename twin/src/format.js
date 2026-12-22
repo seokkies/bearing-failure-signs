@@ -1,27 +1,19 @@
-import { BAND_NAMES, VERDICT } from './text.js';
+// 화면 숫자 표기. 배수는 내림, 시간은 반올림.
 
-// 배율은 floor(×100) 정수로 들어온다. 버림이라 화면이 2.00 이상이면 실제 값도 2 이상이다.
-export const ratioText = (q) => `${Math.floor(q / 100)}.${String(q % 100).padStart(2, '0')}배`;
-export const bandOf = (q) => (q < 150 ? 0 : q < 200 ? 1 : q < 250 ? 2 : 3);
-export const bandName = (q) => BAND_NAMES[bandOf(q)];
-export const maxText = (q) => `${Math.floor(q / 10) / 10}`;
+// 내보낸 ratio 는 평소 대비 ×100 을 내린 정수다. 소수 첫째까지 내린다(2.0배면 실제도 2 이상).
+export const mult = (q) => (Math.floor(q / 10) / 10).toFixed(1);
 
-// 10 미만 소수 둘째, 100 미만 첫째, 그 위 정수. 자릿수는 반올림한 값으로 정한다(9.996 → 10.0).
+// 10 미만은 소수 둘째, 10 이상은 소수 첫째. 경계는 반올림한 값으로 정한다(9.996 → 10.0).
 export function hours(h) {
   const r2 = Math.round(h * 100) / 100;
-  if (r2 < 10) return r2.toFixed(2);
-  const r1 = Math.round(h * 10) / 10;
-  if (r1 < 100) return r1.toFixed(1);
-  return String(Math.round(h));
+  return r2 < 10 ? r2.toFixed(2) : (Math.round(h * 10) / 10).toFixed(1);
 }
 
-export const opDiffers = (h, op) => Math.abs(h - op) >= 0.005;
-export const opNote = (h, op) => (opDiffers(h, op) ? `(운전 ${hours(op)}시간)` : '');
-export const dateText = (iso) => `${iso.slice(5, 10)} ${iso.slice(11, 16)}`;
-// 시간대 없는 현지 시각에 초를 더한다. UTC 로 셈해 기기 시간대의 영향을 받지 않는다.
-export const addSec = (iso, s) => new Date(Date.parse(`${iso}Z`) + Math.round(s * 1000)).toISOString().slice(0, 19);
+export const dayOf = (t) => Math.floor(t / 24) + 1;
+export const spanDays = (T) => (Math.round((T / 24) * 10) / 10).toFixed(1);
 
-// 속도 글자: 1초에 몇 시간. 작은 값은 둘째 자리까지(1.25), 큰 값은 첫째 자리(8.3).
-export const speedNum = (hps) => (hps < 2 ? String(parseFloat(hps.toFixed(2))) : hps.toFixed(1));
-
-export const verdictWord = (v, n) => (v === 'split' ? VERDICT.split(n) : VERDICT[v]);
+// 재생 머리의 "고장 X 전": 48시간 미만은 시간, 그 위는 일.
+export function before(T, t) {
+  const d = T - t;
+  return d < 48 ? `고장 ${hours(d)}시간 전` : `고장 ${(Math.round((d / 24) * 10) / 10).toFixed(1)}일 전`;
+}

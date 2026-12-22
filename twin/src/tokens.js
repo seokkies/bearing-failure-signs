@@ -1,42 +1,37 @@
-// 보드 1920×1080 좌표(px)를 rem 으로. 루트 글자 크기가 화면에 맞춰 바뀌므로 보드 전체가 같이 줄어든다.
-export const rem = (px) => `${px / 16}rem`;
+// 색과 1440×900 판의 자리값. 길이는 판 px 이고 화면에는 rem(16px = 판 16px)으로 나간다.
+export const BOARD = { w: 1440, h: 900, minScale: 0.8 };
 
 export const C = {
-  board: '#F3F2EF',
-  panel: '#FFFFFF',
-  text: '#1A1C20',
-  text2: '#454A52',
-  muted: '#5C626B',
-  series: '#2B3550',
-  axis: '#80868F',
-  grid: '#D6D8DC',
-  band: ['#DADDE2', '#BCCBEE', '#7E97DB', '#3E57AA'],
-  alarm: '#F0A43A',
-  ink: '#1A1C20',
-  edge: '#20232A',
-  hatch: '#80868F',
-  part: '#B9BDC3',
-  base: '#E4E5E7',
-  focus: '#1A1C20',
+  ink: '#1D2125',
+  ink2: '#50575E',
+  deviceBg: '#E9ECEE',
+  bearingBg: '#F3F4F5',
+  riskGlow: '#F0442F',
+  riskEdge: '#C8321F',
+  riskText: '#B42318',
+  warnGlow: '#F5A524',
+  warnEdge: '#B57A00',
+  warnText: '#8F5A00',
+  okEdge: '#C2C8CD',
+  line: '#B9BFC4',
+  post: '#8E959B',
 };
 
-// 보드 안 영역(px). 시간축 안쪽 좌표는 시간축 왼쪽 위(48,656)를 0 으로 잡는다.
-export const AREA = {
-  head: [48, 40, 1824, 72],
-  world: [48, 128, 1160, 512],
-  panel: [1232, 128, 640, 512],
-  axis: [48, 656, 1824, 328],
-  controls: [48, 996, 1824, 44],
-};
-export const TL = { nameW: 112, fullX: 128, fullW: 1120, zoomX: 1280, zoomW: 528, rowH: 75, plotH: 40, laneY: 43, laneH: 16, tickY: 300 };
-
-export const place = (el, [x, y, w, h]) => {
-  Object.assign(el.style, { left: rem(x), top: rem(y), width: rem(w), height: rem(h) });
-  return el;
+// 상태 이름(코드) → 팻말·상태 상자의 색
+export const STATE_STYLE = {
+  risk: { edge: C.riskEdge, width: 3, dash: '', text: C.riskText },
+  warn: { edge: C.warnEdge, width: 2.5, dash: '8 5', text: C.warnText },
+  ok: { edge: C.okEdge, width: 1.5, dash: '', text: C.ink2 },
 };
 
-export const cssVars = () => Object.entries({
-  board: C.board, panel: C.panel, text: C.text, text2: C.text2, muted: C.muted, axis: C.axis, grid: C.grid,
-  alarm: C.alarm, ink: C.ink, edge: C.edge, hatch: C.hatch, focus: C.focus,
-  b0: C.band[0], b1: C.band[1], b2: C.band[2], b3: C.band[3],
-}).map(([k, v]) => `--${k}:${v}`).join(';');
+// 팻말 왼쪽 위 = 베어링 바닥 가운데의 투영 + SIGN_OFFSET
+export const SIGN_OFFSET = [62, -251.7];
+export const SIGN = { w: 172, h: 66 };
+// 베어링 화면의 작은 장치 그림 칸. 1 단위 = 15px, 장면 원점이 칸의 (92, 40) 에 온다.
+export const MINI = { x: 1126, y: 32, w: 250, h: 84, unit: 15, origin: [92, 40] };
+
+// 곡선(베어링 화면 .curve svg 1312×390)
+export const CURVE = {
+  w: 1312, h: 390, x0: 120, x1: 960, zx0: 1040, zx1: 1312, top: 34, bottom: 352,
+  perX: 57.8, maxR: 5.5, zoomH: 12, tickY: 382,
+};
