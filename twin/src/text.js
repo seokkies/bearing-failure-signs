@@ -68,7 +68,7 @@ export const T = {
   reasonOff: '고장 때 체감 경보가 꺼져 있었다.',
   reasonClipped: '체감 경보가 값이 잘린 기록에서야 켜졌다.',
   reasonLate: '정상 베어링이 먼저 올랐다.',
-  reasonSensors: '센서 둘 중 하나만 정상 베어링보다 먼저 올랐다.',
+  reasonSensors: '센서 둘 중 하나만 징후 있음. 정상 베어링은 끝까지 오르지 않아 견줄 상대가 없었다.',
   otherSensor: (h, clipped) => `다른 센서: 체감 경보 고장 ${h}시간 전${clipped ? ', 값이 잘린 기록에서 켜짐' : ''}`,
 
   sayOpen: (s, b, word) => `세트 ${s} 베어링 ${b}. 상태 ${word}.`,

@@ -23,6 +23,8 @@ for s in ("set1", "set2", "set3"):
     dirs = collections.Counter(os.path.relpath(os.path.dirname(p), root) for p in files)
     print("데이터 파일 폴더:", dict(dirs))
     print("이름 형식 밖 파일:", len(other), [os.path.relpath(p, root) for p in other[:10]])
+    if not files:
+        print("이름이 기록 시각(2003.10.22.12.06.24 꼴)인 파일이 없다. 푼 폴더가 맞는지 확인한다."); continue
     files.sort(key=os.path.basename)
     ts = [datetime(*map(int, NAME.match(os.path.basename(p)).groups())) for p in files]
     assert ts == sorted(ts), "이름 순서와 시각 순서가 다르다"

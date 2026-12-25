@@ -1,6 +1,6 @@
 """dist/twin.html 헤드리스 검사.
 
-py -3 verify/verify.py [--html 파일] [--shots 폴더] [--skip-play]
+python verify/verify.py [--html 파일] [--shots 폴더] [--skip-play]
 창 1440x789·1920x1080·1920x945에서 장치 3세트와 베어링 12화면을 끝 상태로 열어
 끝 값·콘솔 오류·외부 요청·글 넘침·겹침·금지어를 본다. 이어 전환(누름·뒤로·Esc·크기 바꿈·움직임 줄이기·바로 열기)과
 재생을 본다. 검사마다 PASS/FAIL 한 줄, 마지막 줄 RESULT. data/twin_data.json(진짜 데이터)으로 빌드한 화면이 기준이다.

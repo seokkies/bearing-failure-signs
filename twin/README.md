@@ -6,7 +6,7 @@
 
 판정은 "징후 있음·징후 없음·불확실" 셋이다. 설정 10가지에서 판정이 갈렸거나 같은 베어링의 센서끼리 판정이 다르면 불확실이다. 세트 1 베어링 3은 ch6 이 "있었다", ch5 가 "없었다"(값이 잘린 기록에서 켜짐)라 불확실로 둔다.
 
-결과물은 `dist/twin.html` 한 장이다. 글꼴과 스크립트가 다 들어 있어 인터넷 없이 브라우저로 열린다.
+결과물은 `dist/twin.html` 한 장이다. 글꼴과 스크립트가 다 들어 있어 인터넷 없이 브라우저로 열린다. 빌드 결과는 저장소에 넣지 않았으니 아래 순서대로 만든다. 원자료 없이 `npm ci` 와 `node build.mjs` 만 돌리면 분석 결과가 아니라 지어낸 숫자로 채운 화면이 나오고 "목업 데이터" 배지가 붙는다.
 
 이 폴더의 코드는 AI 코딩 도구로 만들었다. 그렇게 나온 화면이 분석 결과와 같은지를 무엇으로 확인했는지는 아래 "AI 로 만든 코드를 확인한 방법"에 적었다.
 
@@ -21,9 +21,9 @@ python twin/export/export.py <out>/file_stats.csv <out>
 cd twin && npm ci && node build.mjs
 ```
 
-`<out>` 은 상위 README 의 `file_stats.py` 가 쓴 폴더다. `export.py` 는 내보낼 값을 분석 표와 대조한다(아래 표). 하나라도 어긋나면 아무것도 쓰지 않고 코드 1 로 끝나고, 다 통과하면 `data/twin_data.json` 과 `data/READY` 를 쓴다.
+`<out>` 은 상위 README 의 `file_stats.py` 가 쓴 폴더다. `export.py` 는 내보낼 값을 분석 표와 대조한다(아래 표). 시작할 때 앞서 만든 `data/READY` 를 지운다. 하나라도 어긋나면 아무것도 쓰지 않고 코드 1 로 끝나고, 다 통과하면 `data/twin_data.json` 과 `data/READY` 를 쓴다.
 
-`data/READY` 가 없으면 `node build.mjs` 는 모양만 같은 가짜 데이터(`export/make_mock.mjs`)로 빌드하고 화면에 "목업 데이터" 배지를 띄운다. `--world=stub` 을 주면 3D 모형 없이 빈 캔버스로 빌드해 UI 만 볼 수 있다. 빌드가 끝나면 `dist/twin.html 3.58MB data=data world=real` 처럼 무엇을 실었는지 한 줄 찍힌다.
+`data/READY` 가 없으면 `node build.mjs` 는 모양만 같은 가짜 데이터(`export/make_mock.mjs`)로 빌드하고 화면에 "목업 데이터" 배지를 띄운다. `--world=stub` 을 주면 3D 모형을 빼고 빌드한다. 화면은 캔버스를 없애고 "이 브라우저는 장치 그림을 못 띄운다."는 안내문을 띄우며, 나머지 UI 는 그대로 볼 수 있다. 빌드가 끝나면 `dist/twin.html 3.58MB data=data world=real` 처럼 무엇을 실었는지 한 줄 찍힌다.
 
 ## AI 로 만든 코드를 확인한 방법
 
@@ -34,6 +34,8 @@ cd twin && npm ci && node build.mjs
 | 내보낸 값이 분석 표와 같은가 | 경보 규칙을 다시 짜지 않고 `scripts/alarms.py`·`scripts/verdict.py` 의 함수와 상수를 가져다 쓴다. 쓰기 전에 `alarm_summary.csv`·`alarm_runs.csv`·`file_timeline.csv`·`verdict.csv` 와 대조한다: 파일·채널 수, 경보 구간 수와 시작 시각, 종료까지 이어진 경보의 선행 시간, 가속도 통계 경보, 운전 시간과 기록 틈, 잘린 파일, 판정, 표시 센서와 비교 곡선, 기준 구간 끝 파일(검사 20개) | `export/export.py` |
 | 재생 계산과 상태 규칙이 맞는가 | 화면 없이 시험한다: 재생 시간과 틈 건너뛰기, 경보가 30분이 차서 확정되는 기록, 기록마다 위험·주의·정상, 비교 곡선 고르기, 판정 문구, 카메라 투영, 숫자 반올림 경계값, 기록 끝 값 표 | `src/*.test.mjs` |
 | 화면에 뜬 것이 맞는가 | 빌드한 HTML 을 Playwright(Chromium)로 창 없이 열어 화면에서 값을 읽는다 | `verify/verify.py` |
+
+`twin/` 안에서 돌린다. `verify.py` 는 Playwright 의 Chromium 을 쓰므로 처음 한 번 `playwright install chromium` 을 해 둔다.
 
 ```
 node --test src/
@@ -55,7 +57,7 @@ python verify/verify.py
 - 뒤로 가기, 전환 중 뒤로 가기, 전환 중 창 크기 바꾸기, Esc
 - 키보드 초점 링과 Enter, 주소로 바로 열기(없는 베어링·세트는 장치 화면으로)
 - 움직임 줄이기 설정
-- 세트 1 베어링 4 재생(약 17초). 기록마다 상태를 훑고, 실제 재생에서 위험·주의가 바뀌는 순서를 본다.
+- 세트 1 베어링 4 재생(약 17초). 1700~2155번 기록(0부터 센 번호)의 상태를 하나씩 훑고, 실제 재생에서 위험·주의가 바뀌는 순서를 본다.
 - 세트 2 베어링 1에서 체감 경보 띠와 숫자가 같은 기록에서 바뀌는지, 기록 끝 전에는 판정 칸이 숨는지
 
 재생을 빼려면 `--skip-play`. 캡처는 `verify/shots/`(`--shots` 로 바꿀 수 있다)에 남는다. 자동 검사가 보는 것은 값과 배치, 동작까지이고, 화면이 한눈에 읽히는지와 바닥 빛의 모양은 검사에 없다.

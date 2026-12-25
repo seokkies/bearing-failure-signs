@@ -126,7 +126,7 @@ def fig1(stats, out, figdir):
         ax.set_ylabel(L("기준 대비 배율 (12~36h 중앙값=1)", "ratio to 12-36 h median"))
         ax.legend(loc="upper left", fontsize=7.5, frameon=False, ncol=4)
     axes[-1].set_xlabel(L("실제 시각", "real time"))
-    fig.suptitle(L("세트별 속도 RMS(10~1000Hz, fs 20,480 가정) 기준 대비 배율 — 15분 넘는 틈에서 선 끊김",
+    fig.suptitle(L("세트별 속도 RMS(10~1000Hz, fs 20,480 가정) 기준 대비 배율, 15분 넘는 틈에서 선 끊김",
                    "Velocity RMS (10-1000 Hz, fs 20480 assumed) / baseline; lines break at gaps > 15 min"),
                  color=INK, fontsize=11)
     p = os.path.join(figdir, "fig1_velocity_rms.png")

@@ -5,7 +5,8 @@ Usage:
 
 OUT_DIR is the folder where alarms.py and verdict.py wrote alarm_runs.csv, alarm_summary.csv,
 file_timeline.csv and verdict.csv. OUT_JSON defaults to twin/data/twin_data.json, in which case twin/data/READY
-is written too. Nothing is written unless every self-check passes (exit code 1 otherwise).
+is removed at the start and written again at the end. Nothing is written unless every self-check passes
+(exit code 1 otherwise).
 
 The alarm rules are not rewritten here: load, timeline and episodes come from alarms.py and
 the clipped-file rule from verdict.py.
@@ -242,6 +243,8 @@ def main():
     stats, out_dir = Path(sys.argv[1]), Path(sys.argv[2])
     default = len(sys.argv) == 3
     out_json = Path(__file__).resolve().parents[1] / "data" / "twin_data.json" if default else Path(sys.argv[3])
+    if default:  # a failed run must not leave build.mjs using the previous export
+        (out_json.parent / "READY").unlink(missing_ok=True)
     alarms.selfcheck()
     inputs = {"file_stats.csv": stats, "alarm_runs.csv": out_dir / "alarm_runs.csv",
               "file_timeline.csv": out_dir / "file_timeline.csv", "verdict.csv": out_dir / "verdict.csv",
@@ -333,7 +336,8 @@ def main():
     check("13 set 1 ch1/ch2 no acceleration alarm",
           all(not sets["set1"]["ch"][c]["ep"]["acc5"] for c in ("1", "2")))
     # an episode starts at the first file over the threshold (or the first file after a gap, which restarts
-    # the 30-minute hold), lasts at least 30 minutes of operating time, ends at the first file back under
+    # the 30-minute hold), its first three files (fewer at the end of the record) are over the threshold,
+    # and it ends at a file back under
     bad14 = []
     for s, a in aux.items():
         n = len(a["files"])
