@@ -206,7 +206,7 @@ def fig3(out, figdir):
     for ax in axes[-1]:
         ax.set_xlabel("k (MAD)")
         ax.set_xticks([3, 4, 5, 6, 8])
-    fig.suptitle(L("임계값 k·기준 구간별 선행 시간과 오경보 — 속도 RMS(fs 20,480 가정), x 표시 = 경보 없음(0에 표시)",
+    fig.suptitle(L("임계값 k·기준 구간별 선행 시간과 오경보, 속도 RMS(fs 20,480 가정), x 표시 = 경보 없음(0에 표시)",
                    "Lead time and false alarms by k and baseline - velocity RMS (fs 20480); x = no alarm (drawn at 0)"),
                  color=INK, fontsize=10)
     p = os.path.join(figdir, "fig3_lead_false.png")

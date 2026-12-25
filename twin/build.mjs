@@ -18,7 +18,7 @@ if (dataDir === 'mock' && !existsSync(at('mock', 'twin_data.json'))) await impor
 const dataJson = read(dataDir, 'twin_data.json');
 const isMock = JSON.parse(dataJson).meta?.mock === true;
 
-// 월드: 기본은 real. --world=stub 이면 빈 캔버스(mountWorld = null)로 UI 만 본다.
+// 월드: 기본은 real. --world=stub 이면 3D 모형 없이(mountWorld = null) 캔버스 대신 안내문을 띄운다.
 const arg = process.argv.find((a) => a.startsWith('--world='))?.slice(8);
 if (arg && arg !== 'real' && arg !== 'stub') throw new Error(`--world=real|stub 만 된다: ${arg}`);
 const want = arg ?? 'real';
