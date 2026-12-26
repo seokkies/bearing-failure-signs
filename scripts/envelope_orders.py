@@ -27,6 +27,7 @@ import pandas as pd
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # runs with -P too
 from alarms import FAILED, load, timeline  # noqa: E402
+from file_stats import data_files  # noqa: E402
 
 N = 20480
 BAND = (4000, 8000)        # band where the end/start energy ratio is largest on the failed channels
@@ -102,11 +103,11 @@ def main():
     jobs, meta = [], []
     for s, chs in ((s, sorted(c for cs in FAILED[s].values() for c in cs)) for s in FAILED):
         f = files[files["set"] == s].reset_index(drop=True)
-        names = sorted(os.listdir(dirs[s]))
-        assert [names[i - 1] for i in f["idx"]] == list(f["file"]), s
+        every = data_files(dirs[s])
+        paths = [every[i - 1] for i in f["idx"]]
+        assert [os.path.basename(p) for p in paths] == list(f["file"]), s
         seg, span, op_h = timeline(f["time"].to_numpy())
         f = f.assign(op_h=op_h, block=(f["idx"] - 1) // CHUNK)
-        paths = [os.path.join(dirs[s], n) for n in f["file"]]
         for j in range(0, len(paths), CHUNK):
             jobs.append((paths[j:j + CHUNK], chs))
         meta.append((s, chs, f, len(paths)))

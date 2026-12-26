@@ -51,6 +51,20 @@ test('틈 안: 미끄러지는 동안 i 는 틈 앞 기록, 머리만 움직인�
   assert.equal(at(p, sl.at + SLIDE_MS + 1).i, sl.a + 1);
 });
 
+test('틈을 다 건넌 순간 머리가 틈 앞으로 되감기지 않는다', { skip }, () => {
+  const seen = [];
+  for (const k of ['set1', 'set2', 'set3']) {
+    const p = prep(k);
+    p.slides.forEach((sl, j) => {
+      seen.push(`${k} ${sl.a}`);
+      const { head } = at(p, sl.at + SLIDE_MS * j + SLIDE_MS);
+      assert.ok(head > p.t[sl.a + 1] - 1e-6, `${k} ${sl.a}: ${head} < ${p.t[sl.a + 1]}`);
+    });
+  }
+  // 소수 오차가 실제로 되감기를 일으키는 틈 셋
+  for (const w of ['set1 587', 'set1 892', 'set3 5935']) assert.ok(seen.includes(w), w);
+});
+
 test('짧은 구간 [1800, 1803]: 1802 에 켜져 미초과 30분이 차는 1805 에 꺼진다, 띠는 1802 부터 남는다', { skip }, () => {
   const p = prep('set1');
   const b4 = B('set1', 4);

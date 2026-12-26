@@ -49,6 +49,7 @@ export function idxAt(p, u) {
 export function at(p, E) {
   if (E >= p.total) return { i: p.n - 1, head: p.T, done: true };
   let b = Math.max(0, E);
+  let from = 0; // 지나온 틈 다음 기록. 소수 오차로 u 가 그 앞에 떨어져도 되감기지 않는다.
   for (const sl of p.slides) {
     if (b < sl.at) break;
     if (b < sl.at + SLIDE_MS) {
@@ -56,9 +57,10 @@ export function at(p, E) {
       return { i: sl.a, head: p.t[sl.a] + (p.t[sl.a + 1] - p.t[sl.a]) * f, done: false };
     }
     b -= SLIDE_MS;
+    from = sl.a + 1;
   }
   const u = b <= MAIN_MS ? (b / MAIN_MS) * p.opCut : p.opCut + ((b - MAIN_MS) / LAST_MS) * (p.opEnd - p.opCut);
-  const i = idxAt(p, u);
+  const i = Math.max(from, idxAt(p, u));
   return { i, head: p.t[i], done: false };
 }
 

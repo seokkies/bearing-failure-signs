@@ -18,7 +18,8 @@ Rules
 - 2 baselines x 5 k = 10 combinations. verdict = yes if all count, no if none,
   split otherwise (n_yes says how many).
 - sensor_only_<baseline>_h: sigma k=5 lead minus 2x ratio lead on the same channel and
-  indicator, or the whole sigma lead if the 2x alarm is off at the end. Only on r = 2 rows.
+  indicator, or the whole sigma lead if the 2x alarm does not count (off at the end, or
+  started in a clipped file). Only on r = 2 rows.
 """
 import os
 import sys
@@ -36,7 +37,23 @@ VEL = ["vel_rms_mmps_fs20480", "vel_rms_mmps_fs20000"]
 DROP = {"set3": 4}
 
 
+def sensor_only(sg, r2, lead):
+    if not sg["alarm_at_end"]:
+        return np.nan
+    return sg[lead] - (r2[lead] if r2["alarm_at_end"] and not r2["clipped"] else 0)
+
+
+def selfcheck():
+    sg = {"alarm_at_end": True, "h": 5.0}
+    r2 = {"alarm_at_end": True, "clipped": False, "h": 0.5}
+    assert sensor_only(sg, r2, "h") == 4.5
+    assert sensor_only(sg, r2 | {"clipped": True}, "h") == 5.0
+    assert sensor_only(sg, r2 | {"alarm_at_end": False, "h": np.nan}, "h") == 5.0
+    assert np.isnan(sensor_only(sg | {"alarm_at_end": False}, r2, "h"))
+
+
 def main():
+    selfcheck()
     stats, out = sys.argv[1], sys.argv[2]
     runs = pd.read_csv(os.path.join(out, "alarm_runs.csv"), parse_dates=["held_alarm_time"])
     tl = pd.read_csv(os.path.join(out, "file_timeline.csv"), parse_dates=["time"])
@@ -91,8 +108,7 @@ def main():
                             for base in BASELINES:
                                 sg, r2 = one(s, ch, ind, "sigma", 5, base), one(s, ch, vel, "ratio", 2, base)
                                 for col, op in [("h", ""), ("op_h", "_op")]:
-                                    v = sg[f"lead_held_alarm{op}_h"] - (r2[f"lead_held_alarm{op}_h"] if r2.alarm_at_end else 0)
-                                    row[f"sensor_only_{base}_{col}"] = v if sg.alarm_at_end else np.nan
+                                    row[f"sensor_only_{base}_{col}"] = sensor_only(sg, r2, f"lead_held_alarm{op}_h")
                         rows.append(row)
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(out, "verdict.csv"), index=False)

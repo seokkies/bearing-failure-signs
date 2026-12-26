@@ -5,7 +5,7 @@ import { before, dayOf, spanDays } from './format.js';
 import { at, bearingAt, prepare } from './play.js';
 import { STATE_WORD, T } from './text.js';
 import { BOARD, C } from './tokens.js';
-import { look, MINI_MS, FWD_MS, mix, step } from './transition.js';
+import { look, mix, step } from './transition.js';
 import { buildBearing } from './ui/bearing.js';
 import { replayButton } from './ui/controls.js';
 import { buildStage, buildTrack } from './ui/device.js';
@@ -292,7 +292,7 @@ function start() {
   window.__twin = {
     seek(i) { clock = { playing: false, E: 0, seek: i }; apply(performance.now()); },
     end() { clock = { playing: false, E: 0, seek: null }; apply(performance.now()); },
-    get: () => ({ set: route.set, k: route.k, p, target, playing: clock.playing, i: apply(performance.now()).i, hash: location.hash, states: lastStates, focus: document.activeElement?.textContent?.slice(0, 40) ?? '', aria: document.activeElement?.getAttribute('aria-label') ?? '', live: live.textContent, title: document.title, ms: FWD_MS, mini: MINI_MS }),
+    get: () => ({ set: route.set, k: route.k, p, target, playing: clock.playing, i: apply(performance.now()).i, hash: location.hash, states: lastStates, focus: document.activeElement?.textContent?.slice(0, 40) ?? '', aria: document.activeElement?.getAttribute('aria-label') ?? '', live: live.textContent, title: document.title }),
   };
   document.body.dataset.ready = '1';
   requestAnimationFrame(loop);

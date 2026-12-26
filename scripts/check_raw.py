@@ -1,5 +1,5 @@
 """IMS 베어링 원자료 구조 세기. 읽기만 한다.
-사용: python -I check_raw.py <raw_dir>   (raw_dir 아래 set1, set2, set3 폴더를 센다)
+사용: python scripts/check_raw.py <raw_dir>   (raw_dir 아래 set1, set2, set3 폴더를 센다)
 """
 import sys, os, re, collections
 from datetime import datetime
@@ -49,11 +49,8 @@ for s in ("set1", "set2", "set3"):
         else: dl = "space"
         sep = {"tab": b"\t", "comma": b",", "space": None}[dl]
         nc = len(first.split(sep))
-        # 모든 행의 열 수가 같은지: 구분자 총수로 확인 (tab일 때), 아니면 행별로
-        if sep == b"\t":
-            ok_cols = b.count(b"\t") == nl * (nc - 1)
-        else:
-            ok_cols = all(len(l.split(sep)) == nc for l in lines)
+        # 총수로 세면 한 행이 많고 한 행이 적은 파일을 놓치므로 행마다 센다
+        ok_cols = all(len(l.split(sep)) == nc for l in lines)
         junk = b.translate(None, NUMCHARS + b"\t \r\n,")
         rows[nl] += 1; cols[nc] += 1; delims[dl] += 1
         if not ok_cols: bad.append((name, "행마다 열 수가 다름"))
@@ -77,6 +74,8 @@ for s in ("set1", "set2", "set3"):
 
     # 시각 간격
     dt = [(ts[i + 1] - ts[i]).total_seconds() / 60 for i in range(n - 1)]
+    if not dt:
+        print("파일이 하나뿐이라 간격을 세지 않는다."); continue
     c = collections.Counter(round(x, 1) for x in dt)
     print("간격(분) 상위:", c.most_common(6))
     mode = c.most_common(1)[0][0]

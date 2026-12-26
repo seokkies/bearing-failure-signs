@@ -16,6 +16,7 @@ Frequencies are kept in cycles per record (k = 0..10240). The readme gives a
 reader. Velocity RMS is written under both rates.
 """
 import os
+import re
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -42,6 +43,11 @@ def vel_rms_mmps(power, fs):
     m = (f >= 10) & (f <= 1000)
     ms = 2 * power[m] / N**2 / (2 * np.pi * f[m, None]) ** 2
     return np.sqrt(ms.sum(0)) * G * 1000
+
+
+def data_files(d):
+    """Sorted paths of the files named by record time (2003.10.22.12.06.24); anything else in the folder is skipped."""
+    return [os.path.join(d, f) for f in sorted(os.listdir(d)) if re.fullmatch(r"\d{4}(\.\d{2}){5}", f)]
 
 
 def process_chunk(job):
@@ -86,7 +92,7 @@ def main():
     os.makedirs(out, exist_ok=True)
     jobs = []
     for label, d in sets.items():
-        files = sorted(os.path.join(d, f) for f in os.listdir(d))
+        files = data_files(d)
         for j in range(0, len(files), CHUNK):
             jobs.append((label, j // CHUNK, j + 1, files[j:j + CHUNK]))
     t0 = time.time()
@@ -94,7 +100,8 @@ def main():
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2) - 1)) as ex:
         for label, cid, r, s, lo, used, first, last in ex.map(process_chunk, jobs):
             rows += r
-            spec.setdefault(label, []).append((cid, s, lo, used, first, last))
+            if used:                  # a block of near-constant files has no spectrum
+                spec.setdefault(label, []).append((cid, s, lo, used, first, last))
     pd.DataFrame(rows, columns=COLS).to_csv(os.path.join(out, "file_stats.csv"), index=False)
     arrays = {}
     for label, blocks in spec.items():

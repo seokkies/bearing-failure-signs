@@ -12,7 +12,7 @@ a:focus-visible, button:focus-visible { outline: 0.125rem solid #1D2125; outline
 .b { font-weight: 700; } .m { font-weight: 500; }
 .mute { color: #50575E; }
 svg text { font-family: "Pretendard Variable", sans-serif; }
-svg text.t16 { font-size: 16px; } svg text.t20 { font-size: 20px; }
+svg text.t16 { font-size: 16px; }
 svg text.b { font-weight: 700; }
 .ko { word-break: keep-all; }
 .sr { position: absolute; width: 0.0625rem; height: 0.0625rem; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

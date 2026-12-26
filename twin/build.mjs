@@ -14,7 +14,7 @@ const dataArg = process.argv.find((a) => a.startsWith('--data='))?.slice(7);
 if (dataArg && dataArg !== 'mock' && dataArg !== 'data') throw new Error(`--data=mock|data 만 된다: ${dataArg}`);
 const dataDir = dataArg ?? (existsSync(at('data', 'READY')) ? 'data' : 'mock');
 if (dataDir === 'data' && !existsSync(at('data', 'READY'))) throw new Error('--data=data 인데 data/READY 가 없다(내보내기가 안 끝남)');
-if (dataDir === 'mock' && !existsSync(at('mock', 'twin_data.json'))) await import('./export/make_mock.mjs');
+if (dataDir === 'mock') await import('./export/make_mock.mjs');
 const dataJson = read(dataDir, 'twin_data.json');
 const isMock = JSON.parse(dataJson).meta?.mock === true;
 
@@ -63,4 +63,4 @@ const html = read('template.html').replace(/\{\{(LICENSES|CSS|DATA|JS)\}\}/g, (_
 const out = process.argv.find((a) => a.startsWith('--out='))?.slice(6) || 'dist/twin.html';
 mkdirSync(dirname(at(out)), { recursive: true });
 writeFileSync(at(out), html);
-console.log(`${out} ${(html.length / 1e6).toFixed(2)}MB data=${dataDir}${isMock ? '(mock)' : ''} world=${world}`);
+console.log(`${out} ${(Buffer.byteLength(html) / 1e6).toFixed(2)}MB data=${dataDir}${isMock ? '(mock)' : ''} world=${world}`);

@@ -23,8 +23,9 @@ Rules
   Lead time (first) = end time - start of the first episode.
 - False alarm (a): episodes on healthy-bearing channels that start more than W hours
   before the end, per 100 operating hours of the record before end - W.
-- False alarm (b): episodes on failed-bearing channels, before the last episode,
-  that were followed by at least OFF_GAP_H hours off.
+- False alarm (b): episodes on failed-bearing channels whose alarm is on at the end, before the
+  held episode, that were followed by at least OFF_GAP_H operating hours off. Off time runs from the
+  first file back under the threshold to the start of the next episode.
 """
 import os
 import sys
@@ -36,6 +37,7 @@ FLAT_STD = 0.01
 GAP_MIN = 15
 NOMINAL_MIN = 10
 HOLD_MIN = 30
+EPS_MIN = 1e-9    # sums of minutes can land just under 30
 OFF_GAP_H = 6
 BASELINES = {"12-36h": (12, 36), "24-48h": (24, 48)}
 KS = [3, 4, 5, 6, 8]
@@ -66,7 +68,7 @@ def episodes(exceed, seg, span):
     dur = np.add.reduceat(span, starts)
     out, on = [], None
     for s, d in zip(starts, dur):
-        if d < HOLD_MIN:
+        if d < HOLD_MIN - EPS_MIN:
             continue
         if exceed[s] and on is None:
             on = s
@@ -76,6 +78,13 @@ def episodes(exceed, seg, span):
     if on is not None:
         out.append((on, None))
     return out
+
+
+def false_alarms_b(ep, op_h):
+    """Rule (b) count for one channel; 0 when no alarm is on at the end."""
+    if not ep or ep[-1][1] is not None:
+        return 0
+    return sum(op_h[nxt[0]] - op_h[e] >= OFF_GAP_H for (_, e), nxt in zip(ep, ep[1:]))
 
 
 def selfcheck():
@@ -91,6 +100,10 @@ def selfcheck():
     assert episodes(e, s, sp) == [(3, 8)]          # 2-file blip ignored, 1-file dip keeps it on
     assert episodes(np.ones(3, bool), np.array([0, 0, 1]), sp[:3]) == []   # a gap splits the run
     assert episodes(np.ones(3, bool), s[:3], sp[:3]) == [(0, None)]
+    assert episodes(np.ones(3, bool), s[:3], np.array([552, 550, 698]) / 60) == [(0, None)]   # exactly 30 min
+    hrs = np.arange(20.0)
+    assert false_alarms_b([(0, 2), (8, 9), (12, None)], hrs) == 1     # off 6 h, then 3 h
+    assert false_alarms_b([(0, 2), (8, 9)], hrs) == 0                 # nothing on at the end
 
 
 def load(path):
@@ -152,9 +165,7 @@ def main():
                     for w in WINDOWS_H:
                         row[f"fa_a_n_{w}h"] = sum(op_h[a] < op_end - w for a, _ in ep)
                         row[f"op_h_before_{w}h"] = max(op_end - w, 0)
-                    # off time after an episode = until the next episode starts
-                    row["fa_b_n"] = sum(op_h[ep[j + 1][0]] - op_h[e] >= OFF_GAP_H
-                                        for j, (_, e) in enumerate(ep[:-1]))
+                    row["fa_b_n"] = false_alarms_b(ep, op_h)
                     rows.append(row)
     runs = pd.DataFrame(rows)
     runs.to_csv(os.path.join(out, "alarm_runs.csv"), index=False)

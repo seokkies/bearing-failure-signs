@@ -44,7 +44,7 @@ N_GAPS = {"set1": (24, 11), "set2": (0, 0), "set3": (4, 2)}
 N_CLIP = {("set1", 5): 3, ("set1", 6): 1, ("set2", 1): 2, ("set3", 3): 4}
 CLIP_FROM = {"set1": 2152, "set2": 975, "set3": 6316}
 JUDGE = {  # (set, ch): r2_held_h, r2_held_op_h, clipped, s5_held_h, sensor_only_h, verdict, n_yes, verdict_acc
-    ("set1", 5): (0.4431, 0.4431, True, 11.7067, None, "no", 0, "no"),
+    ("set1", 5): (0.4431, 0.4431, True, 11.7067, 11.7067, "no", 0, "no"),
     ("set1", 6): (10.54, 3.6097, False, 12.2067, 1.6667, "yes", 10, "no"),
     ("set1", 7): (None, None, False, None, None, "no", 0, "no"),
     ("set1", 8): (None, None, False, None, None, "no", 0, "no"),
@@ -170,7 +170,7 @@ def judge_rows(s, out, verdict):
             held = out["ch"][str(ch)]["held"]
             r2, s5 = held["r2"], held["s5"]
             clipped = bool(r2 and r2["clipped"])
-            so = None if (r2 is None or s5 is None or clipped) else round(s5["h"] - r2["h"], 4)
+            so = None if s5 is None else round(s5["h"] - (r2["h"] if r2 and not clipped else 0), 4)
             sel = verdict[(verdict["set"] == s) & (verdict["ch"] == ch)]
             vv, va = sel[sel["indicator"] == IND], sel[sel["indicator"] == "rms"]
             assert len(vv) == 1 and len(va) == 1, (s, ch, len(vv), len(va))
@@ -389,7 +389,7 @@ def main():
                 (r2["i"] + 1 if r2 else None) == (None if pd.isna(row["start_idx"]) else int(row["start_idx"])),
                 j["clipped"] == (row["start_clipped"] is True or row["start_clipped"] == "True"),
                 close(j["r2_held_h"], None if pd.isna(row["lead_h"]) else row["lead_h"], 1e-4),
-                j["clipped"] or close(j["sensor_only_h"], None if pd.isna(row["sensor_only_12-36h_h"]) else row["sensor_only_12-36h_h"], 1e-4),
+                close(j["sensor_only_h"], None if pd.isna(row["sensor_only_12-36h_h"]) else row["sensor_only_12-36h_h"], 1e-4),
                 (j["r2_held_h"], j["r2_held_op_h"], j["clipped"], j["s5_held_h"], j["sensor_only_h"],
                  j["verdict"], j["n_yes"], j["verdict_acc"]) == JUDGE[(s, j["ch"])],
             ]

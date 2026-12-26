@@ -302,12 +302,6 @@ export function mountWorld(canvas, { onLost } = {}) {
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(w, h, false);
     },
-    clear() {
-      renderer.getSize(size);
-      renderer.setScissorTest(false);
-      renderer.setViewport(0, 0, size.x, size.y);
-      renderer.clear();
-    },
     renderBig(T, z) {
       renderer.getSize(size);
       renderer.setScissorTest(false);
